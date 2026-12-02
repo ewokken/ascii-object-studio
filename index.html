@@ -3,79 +3,119 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ASCII Object Studio — Rendering Lab 0.0.3</title>
+  <title>ASCII Object Studio — Rendering Lab 0.0.4</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script src="geometry.js" defer></script>
   <script src="objects.js" defer></script>
+  <script src="materials.js" defer></script>
+  <script src="effects.js" defer></script>
   <script src="main.js" defer></script>
 </head>
 <body>
   <header>
     <h1>ASCII OBJECT STUDIO</h1>
-    <p>RENDERING LAB 0.0.3</p>
+    <p>RENDERING LAB 0.0.4</p>
   </header>
   <main>
-    <div class="viewport">
-      <canvas role="img" aria-label="Isometric ASCII rendering of House_01">
-        Isometric ASCII rendering of House_01.
-      </canvas>
-    </div>
-    <aside aria-label="Rendering controls">
-      <div class="parameters">
-        <div class="control">
-          <label for="object">Object</label>
-          <select id="object">
-            <option value="Cube_01">Cube_01</option>
-            <option value="House_01" selected>House_01</option>
-          </select>
-        </div>
-        <div class="control">
-          <label for="rendering-mode">Rendering Mode</label>
-          <select id="rendering-mode">
-            <option value="screen">Screen Grid</option>
-            <option value="surface" selected>Surface Grid</option>
-          </select>
-        </div>
-        <div class="control">
-          <div class="control-heading">
-            <label for="resolution">Resolution</label>
-            <output id="resolution-value" for="resolution">100%</output>
+    <nav class="parts-panel" aria-labelledby="parts-heading">
+      <h2 id="parts-heading">Parts</h2>
+      <div id="parts"></div>
+    </nav>
+    <section class="scene" aria-label="Scene">
+      <div class="viewport">
+        <canvas role="img" aria-label="Isometric ASCII rendering of House_01">
+          Isometric ASCII rendering of House_01.
+        </canvas>
+      </div>
+      <dl class="stats" aria-label="Render statistics">
+        <div><dt>Algorithm</dt><dd id="stat-mode">—</dd></div>
+        <div><dt>Potential cells</dt><dd id="stat-cells">—</dd></div>
+        <div><dt>Drawn glyphs</dt><dd id="stat-glyphs">—</dd></div>
+        <div><dt>Last render</dt><dd id="stat-time">—</dd></div>
+      </dl>
+    </section>
+    <aside class="settings-panel" aria-label="Rendering controls">
+      <section class="panel-section" aria-labelledby="global-heading">
+        <h2 id="global-heading">Global</h2>
+        <div class="parameters global-parameters">
+          <div class="control">
+            <label for="object">Object</label>
+            <select id="object">
+              <option value="Cube_01">Cube_01</option>
+              <option value="House_01" selected>House_01</option>
+            </select>
           </div>
-          <input id="resolution" type="range" min="50" max="180" step="5" value="100">
-        </div>
-        <div class="control">
-          <div class="control-heading">
-            <label for="density">Density</label>
-            <output id="density-value" for="density">100%</output>
+          <div class="control">
+            <label for="rendering-mode">Rendering Mode</label>
+            <select id="rendering-mode">
+              <option value="screen">Screen Grid</option>
+              <option value="surface" selected>Surface Grid</option>
+            </select>
           </div>
-          <input id="density" type="range" min="0" max="100" value="100">
+          <div class="control">
+            <div class="control-heading">
+              <label for="resolution">Resolution</label>
+              <output id="resolution-value" for="resolution">100%</output>
+            </div>
+            <input id="resolution" type="range" min="50" max="180" step="5" value="100">
+          </div>
+          <div class="control">
+            <div class="control-heading">
+              <label for="density">Density</label>
+              <output id="density-value" for="density">100%</output>
+            </div>
+            <input id="density" type="range" min="0" max="100" value="100">
+          </div>
+          <div class="control">
+            <label for="character-set">Character Set</label>
+            <select id="character-set">
+              <option value="mixed" selected>Mixed</option>
+              <option value="solid">Solid</option>
+              <option value="linear">Linear</option>
+              <option value="minimal">Minimal</option>
+            </select>
+          </div>
+          <div class="control">
+            <label for="seed">Seed</label>
+            <div class="seed-controls">
+              <input id="seed" type="number" min="0" max="4294967295" step="1" value="1" required>
+              <button id="random" type="button">Random</button>
+            </div>
+          </div>
+          <button id="reset" type="button" class="full-width">Reset</button>
         </div>
+      </section>
+      <section class="panel-section material-panel" aria-labelledby="material-heading">
+        <h2 id="material-heading">Material <span id="material-target">All Parts</span></h2>
         <div class="control">
-          <label for="character-set">Character Set</label>
-          <select id="character-set">
-            <option value="mixed" selected>Mixed</option>
+          <label for="material-character-set">Local Character Set</label>
+          <select id="material-character-set">
+            <option value="inherit">Use Global</option>
+            <option value="mixed">Mixed (part default)</option>
             <option value="solid">Solid</option>
             <option value="linear">Linear</option>
             <option value="minimal">Minimal</option>
+            <option value="" disabled hidden>Mixed values</option>
           </select>
         </div>
+        <div id="material-fields"></div>
         <div class="control">
-          <label for="seed">Seed</label>
-          <div class="seed-controls">
-            <input id="seed" type="number" min="0" max="4294967295" step="1" value="1" required>
-            <button id="random" type="button">Random</button>
-          </div>
+          <h3 id="presets-heading">Effect Presets</h3>
+          <div class="presets" id="presets" role="group" aria-labelledby="presets-heading"></div>
         </div>
-        <button id="reset" type="button">Reset</button>
-      </div>
-      <dl class="stats" aria-label="Render statistics">
-        <dt>Algorithm</dt><dd id="stat-mode">—</dd>
-        <dt>Potential cells</dt><dd id="stat-cells">—</dd>
-        <dt>Drawn glyphs</dt><dd id="stat-glyphs">—</dd>
-        <dt>Last render</dt><dd id="stat-time">—</dd>
-      </dl>
+        <button id="reset-material" type="button">Reset Material</button>
+      </section>
     </aside>
   </main>
+  <template id="material-slider">
+    <div class="control material-slider">
+      <div class="control-heading">
+        <label></label>
+        <output></output>
+      </div>
+      <input type="range" min="0">
+    </div>
+  </template>
 </body>
 </html>
