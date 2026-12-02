@@ -1,7 +1,8 @@
 "use strict";
 
 const DEFAULTS = {
-  mode: "screen",
+  object: "House_01",
+  mode: "surface",
   resolution: 100,
   density: 100,
   characterSet: "mixed",
@@ -10,128 +11,21 @@ const DEFAULTS = {
 
 const settings = { ...DEFAULTS };
 const fontSize = 13;
-const referenceEdgePixels = 250;
+const referenceHeight = 500;
 const sceneFill = 0.84;
 const surfaceGlyphFill = 0.88;
-const EPSILON = 1e-9;
-
-// Geometry — геометрия
-const vertices = [
-  [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
-  [-1, -1,  1], [1, -1,  1], [1, 1,  1], [-1, 1,  1],
-];
-
-// Обход против часовой стрелки при взгляде снаружи.
-// grid указывает углы для начала, направления строки и направления вниз.
-const faces = [
-  { indices: [3, 7, 6, 2], material: "top", grid: [0, 3, 1] },
-  { indices: [4, 5, 6, 7], material: "left", grid: [3, 2, 0] },
-  { indices: [1, 2, 6, 5], material: "right", grid: [2, 1, 3] },
-  { indices: [0, 3, 2, 1] },
-  { indices: [0, 4, 7, 3] },
-  { indices: [0, 1, 5, 4] },
-];
-
-function subtract(a, b) {
-  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-}
-
-function dot(a, b) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-
-function cross(a, b) {
-  return [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
-}
-
-// Projection — проекция
-// Камера равно наклонена к трём осям. Координата глубины растёт к камере.
-const towardCamera = [1, 1, 1].map(value => value / Math.sqrt(3));
-const screenRight = [1, 0, -1].map(value => value / Math.sqrt(2));
-const screenDown = [1, -2, 1].map(value => value / Math.sqrt(6));
-
-function project(vertex) {
-  return [dot(vertex, screenRight), dot(vertex, screenDown)];
-}
-
-function projectSurfaceGrid(corners, grid) {
-  const [origin, columnEnd, rowEnd] = grid.map(index => corners[index]);
-  // Точка на грани имеет вид origin + u * along + v * down.
-  const along = subtract(columnEnd, origin);
-  const down = subtract(rowEnd, origin);
-  return { origin: project(origin), along: project(along), down: project(down) };
-}
-
-const projectedVertices = vertices.map(project);
-const halfWidth = Math.max(...projectedVertices.map(([x]) => Math.abs(x)));
-const halfHeight = Math.max(...projectedVertices.map(([, y]) => Math.abs(y)));
-const projectedEdge = Math.hypot(
-  projectedVertices[1][0] - projectedVertices[0][0],
-  projectedVertices[1][1] - projectedVertices[0][1],
-);
-
-// Visibility — видимость поверхностей
-function visibleFaces() {
-  return faces.flatMap((face, id) => {
-    const corners = face.indices.map(index => vertices[index]);
-    const [a, b, c] = corners;
-    const normal = cross(subtract(b, a), subtract(c, a));
-    const cameraComponent = dot(normal, towardCamera);
-    if (cameraComponent <= EPSILON) return [];
-
-    const outline = face.indices.map(index => projectedVertices[index]);
-    return [{
-      id,
-      material: face.material,
-      grid: projectSurfaceGrid(corners, face.grid),
-      outline,
-      winding: Math.sign(edgeSide(outline[0], outline[1], ...outline[2])),
-      plane: dot(normal, a),
-      horizontal: dot(normal, screenRight),
-      vertical: dot(normal, screenDown),
-      cameraComponent,
-    }];
-  });
-}
-
-function edgeSide([ax, ay], [bx, by], x, y) {
-  return (bx - ax) * (y - ay) - (by - ay) * (x - ax);
-}
-
-function nearestFace(surfaces, x, y) {
-  let nearest = null;
-  let nearestDepth = -Infinity;
-
-  for (const face of surfaces) {
-    const coversCenter = face.outline.every((start, index, outline) => {
-      const end = outline[(index + 1) % outline.length];
-      return face.winding * edgeSide(start, end, x, y) >= -EPSILON;
-    });
-    if (!coversCenter) continue;
-
-    // Решаем уравнение плоскости вдоль луча через центр ячейки.
-    const depth = (face.plane - face.horizontal * x - face.vertical * y)
-      / face.cameraComponent;
-
-    // При равной глубине остаётся первая грань в порядке списка faces.
-    if (depth > nearestDepth + EPSILON) {
-      nearest = face;
-      nearestDepth = depth;
-    }
-  }
-
-  return nearest;
-}
-
 // Material & Glyphs — материалы и символы
 const materials = {
   top:   { color: "#dedede", glyphs: "+++==+" },
   left:  { color: "#999999", glyphs: "###%##" },
   right: { color: "#626262", glyphs: "::.:.:" },
+  roof:       { colors: { top: "#aeaeae", front: "#dadada", side: "#707070" }, glyphs: "==+=-=" },
+  walls:      { colors: { top: "#dedede", front: "#d8d8d8", side: "#969696" }, glyphs: "+++:+." },
+  frame:      { colors: { top: "#858585", front: "#8e8e8e", side: "#767676" }, glyphs: "#%###" },
+  foundation: { colors: { top: "#b4b4b4", front: "#b8b8b8", side: "#828282" }, glyphs: "%##%#+" },
+  door:       { colors: { top: "#b6b6b6", front: "#a7a7a7", side: "#747474" }, glyphs: "||#||" },
+  windows:    { colors: { top: "#909090", front: "#646464", side: "#555555" }, glyphs: "##%#" },
+  chimney:    { colors: { top: "#cccccc", front: "#b8b8b8", side: "#828282" }, glyphs: "%#%#+" },
 };
 
 const characterSets = {
@@ -147,19 +41,23 @@ function hash32(value) {
   return (value ^ (value >>> 16)) >>> 0;
 }
 
-function cellKey(face, column, row) {
-  return settings.seed ^ Math.imul(face.id + 1, 0x9e3779b1)
-    ^ Math.imul(column, 0x85ebca77) ^ Math.imul(row, 0xc2b2ae3d);
+function faceKey(id) {
+  // Числовые ключи граней куба сохраняют рисунок из предыдущей версии.
+  if (typeof id === "number") return id + 1;
+  let key = 0;
+  for (const character of id) key = Math.imul(key, 31) + character.charCodeAt(0) | 0;
+  return key;
 }
 
 function drawCell(face, column, row, x, y) {
-  const key = cellKey(face, column, row);
+  const key = settings.seed ^ Math.imul(face.key, 0x9e3779b1)
+    ^ Math.imul(column, 0x85ebca77) ^ Math.imul(row, 0xc2b2ae3d);
   // Отдельный хеш для плотности сохраняет символ при изменении порога.
   if (hash32(key ^ 0xa5a5a5a5) >= settings.density * (0x100000000 / 100)) return 0;
 
   const material = materials[face.material];
   const glyphs = characterSets[settings.characterSet] || material.glyphs;
-  context.fillStyle = material.color;
+  context.fillStyle = material.colors?.[face.tone] || material.color;
   context.fillText(glyphs[hash32(key) % glyphs.length], x, y);
   return 1;
 }
@@ -188,61 +86,81 @@ function measureGrid(context) {
 // Renderer — отрисовка
 const canvas = document.querySelector("canvas");
 const context = canvas.getContext("2d");
-const surfaces = visibleFaces();
+const scenes = Object.fromEntries(objects.map(object => {
+  const scene = prepareObject(object);
+  for (const face of scene.surfaces) face.key = faceKey(face.id);
+  return [scene.id, scene];
+}));
 
-function renderScreenGrid(scale, { cellWidth, cellHeight, baselineOffset }) {
-  const columns = Math.ceil(halfWidth * scale / cellWidth);
-  const rows = Math.ceil(halfHeight * scale / cellHeight);
+function clipToFace(face, scale) {
+  context.beginPath();
+  for (const region of face.regions) {
+    const [[x, y], ...vertices] = region;
+    context.moveTo(x * scale, y * scale);
+    for (const [px, py] of vertices) context.lineTo(px * scale, py * scale);
+    context.closePath();
+  }
+  context.clip();
+}
+
+function renderScreenGrid({ bounds, surfaces }, scale, { cellWidth, cellHeight, baselineOffset }) {
+  const cellsByFace = new Map();
   let potential = 0;
   let drawn = 0;
 
-  // Сетка привязана к центру сцены, а на ячейку приходится один символ.
-  for (let row = -rows; row <= rows; row++) {
+  // Сетка привязана к центру координат сцены, на ячейку приходится один символ.
+  for (let row = Math.ceil(bounds.top * scale / cellHeight); row <= Math.floor(bounds.bottom * scale / cellHeight); row++) {
     const y = row * cellHeight;
-    for (let column = -columns; column <= columns; column++) {
+    for (let column = Math.ceil(bounds.left * scale / cellWidth); column <= Math.floor(bounds.right * scale / cellWidth); column++) {
       const x = column * cellWidth;
       const face = nearestFace(surfaces, x / scale, y / scale);
       if (!face) continue;
-
+      if (!cellsByFace.has(face)) cellsByFace.set(face, []);
+      cellsByFace.get(face).push([column, row, x, y]);
       potential++;
+    }
+  }
+
+  for (const [face, cells] of cellsByFace) {
+    context.save();
+    clipToFace(face, scale);
+    for (const [column, row, x, y] of cells) {
       drawn += drawCell(face, column, row, x, y + baselineOffset);
     }
+    context.restore();
   }
   return { potential, drawn };
 }
 
-function renderSurfaceGrid(scale, { cellWidth, cellHeight, baselineOffset }) {
+function renderSurfaceGrid({ surfaces }, scale, { cellWidth, cellHeight, baselineOffset }) {
   let potential = 0;
   let drawn = 0;
 
   for (const face of surfaces) {
-    // В ортографической проекции локальные оси грани задают одно
-    // аффинное преобразование для всех размещённых на ней символов.
-    const outline = face.outline.map(([x, y]) => [x * scale, y * scale]);
     const [x, y] = face.grid.origin.map(value => value * scale);
     const [ux, uy] = face.grid.along.map(value => value * scale);
     const [vx, vy] = face.grid.down.map(value => value * scale);
-    // Учитываем площадь проекции, сохраняя сопоставимый шаг двух сеток.
+    // Площадь сохраняет сопоставимую плотность сеток, отношение длин — пропорции прямоугольных граней.
     const area = Math.abs(ux * vy - uy * vx);
-    const length = Math.sqrt(area);
-    const columns = Math.max(1, Math.round(length / cellWidth));
-    const rows = Math.max(1, Math.round(length / cellHeight));
+    const aspect = Math.hypot(ux, uy) / Math.hypot(vx, vy);
+    const columns = Math.max(1, Math.round(Math.sqrt(area * aspect) / cellWidth));
+    const rows = Math.max(1, Math.round(Math.sqrt(area / aspect) / cellHeight));
     const columnStep = cellWidth / surfaceGlyphFill;
     const rowStep = cellHeight / surfaceGlyphFill;
-    potential += columns * rows;
-
-    context.save();
-    context.beginPath();
-    context.moveTo(...outline[0]);
-    for (const vertex of outline.slice(1)) context.lineTo(...vertex);
-    context.closePath();
-    context.clip();
     const localWidth = columns * columnStep;
     const localHeight = rows * rowStep;
-    context.transform(ux / localWidth, uy / localWidth, vx / localHeight, vy / localHeight, x, y);
 
+    context.save();
+    clipToFace(face, scale);
+    context.transform(ux / localWidth, uy / localWidth, vx / localHeight, vy / localHeight, x, y);
     for (let row = 0; row < rows; row++) {
+      const v = (row + 0.5) / rows;
       for (let column = 0; column < columns; column++) {
+        const u = (column + 0.5) / columns;
+        const centerX = (x + u * ux + v * vx) / scale;
+        const centerY = (y + u * uy + v * vy) / scale;
+        if (nearestFace(surfaces, centerX, centerY) !== face) continue;
+        potential++;
         drawn += drawCell(face, column, row,
           (column + 0.5) * columnStep, (row + 0.5) * rowStep + baselineOffset);
       }
@@ -269,20 +187,21 @@ function render() {
   context.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
   context.translate(width / 2, height / 2);
 
-  const planeScale = referenceEdgePixels / projectedEdge;
-  const fit = Math.min(
-    1,
-    width * sceneFill / (2 * halfWidth * planeScale),
-    height * sceneFill / (2 * halfHeight * planeScale),
-  );
+  const scene = scenes[settings.object];
+  const sceneWidth = scene.bounds.right - scene.bounds.left;
+  const sceneHeight = scene.bounds.bottom - scene.bounds.top;
+  const planeScale = referenceHeight / sceneHeight;
+  const fit = Math.min(1, width * sceneFill / (sceneWidth * planeScale), height * sceneFill / referenceHeight);
   const resolution = settings.resolution / 100;
+  const scale = planeScale * resolution;
   context.scale(fit / resolution, fit / resolution);
+  context.translate(-scene.centerX * scale, -scene.centerY * scale);
   context.font = `${fontSize}px ${getComputedStyle(canvas).fontFamily}`;
   context.textAlign = "center";
   context.textBaseline = "alphabetic";
 
   const metrics = measureGrid(context);
-  const { potential, drawn } = renderers[settings.mode](planeScale * resolution, metrics);
+  const { potential, drawn } = renderers[settings.mode](scene, scale, metrics);
   const elapsed = performance.now() - start;
   stats.mode.textContent = controls.mode.selectedOptions[0].textContent;
   stats.cells.textContent = potential;
@@ -292,6 +211,7 @@ function render() {
 
 // Controls — управление
 const controls = {
+  object: document.getElementById("object"),
   mode: document.getElementById("rendering-mode"),
   resolution: document.getElementById("resolution"),
   density: document.getElementById("density"),
@@ -310,6 +230,7 @@ const sliderValues = {
 };
 
 function syncControls() {
+  canvas.setAttribute("aria-label", `Isometric ASCII rendering of ${settings.object}`);
   for (const [name, control] of Object.entries(controls)) {
     control.value = settings[name];
   }
@@ -319,9 +240,10 @@ function syncControls() {
   controls.seed.removeAttribute("aria-invalid");
 }
 
-for (const name of ["mode", "characterSet"]) {
+for (const name of ["object", "mode", "characterSet"]) {
   controls[name].addEventListener("change", () => {
     settings[name] = controls[name].value;
+    if (name === "object") syncControls();
     render();
   });
 }
