@@ -3,29 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ASCII Object Studio — Rendering Lab 0.0.2</title>
+  <title>ASCII Object Studio — Rendering Lab 0.0.3</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
+  <script src="geometry.js" defer></script>
+  <script src="objects.js" defer></script>
   <script src="main.js" defer></script>
 </head>
 <body>
   <header>
     <h1>ASCII OBJECT STUDIO</h1>
-    <p>RENDERING LAB 0.0.2</p>
+    <p>RENDERING LAB 0.0.3</p>
   </header>
   <main>
     <div class="viewport">
-      <canvas role="img" aria-label="Isometric ASCII cube">
-        Isometric ASCII cube.
+      <canvas role="img" aria-label="Isometric ASCII rendering of House_01">
+        Isometric ASCII rendering of House_01.
       </canvas>
     </div>
     <aside aria-label="Rendering controls">
       <div class="parameters">
         <div class="control">
+          <label for="object">Object</label>
+          <select id="object">
+            <option value="Cube_01">Cube_01</option>
+            <option value="House_01" selected>House_01</option>
+          </select>
+        </div>
+        <div class="control">
           <label for="rendering-mode">Rendering Mode</label>
           <select id="rendering-mode">
-            <option value="screen" selected>Screen Grid</option>
-            <option value="surface">Surface Grid</option>
+            <option value="screen">Screen Grid</option>
+            <option value="surface" selected>Surface Grid</option>
           </select>
         </div>
         <div class="control">
