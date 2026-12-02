@@ -14,58 +14,38 @@ const fontSize = 13;
 const referenceHeight = 500;
 const sceneFill = 0.84;
 const surfaceGlyphFill = 0.88;
-// Material & Glyphs — материалы и символы
-const materials = {
-  top:   { color: "#dedede", glyphs: "+++==+" },
-  left:  { color: "#999999", glyphs: "###%##" },
-  right: { color: "#626262", glyphs: "::.:.:" },
-  roof:       { colors: { top: "#aeaeae", front: "#dadada", side: "#707070" }, glyphs: "==+=-=" },
-  walls:      { colors: { top: "#dedede", front: "#d8d8d8", side: "#969696" }, glyphs: "+++:+." },
-  frame:      { colors: { top: "#858585", front: "#8e8e8e", side: "#767676" }, glyphs: "#%###" },
-  foundation: { colors: { top: "#b4b4b4", front: "#b8b8b8", side: "#828282" }, glyphs: "%##%#+" },
-  door:       { colors: { top: "#b6b6b6", front: "#a7a7a7", side: "#747474" }, glyphs: "||#||" },
-  windows:    { colors: { top: "#909090", front: "#646464", side: "#555555" }, glyphs: "##%#" },
-  chimney:    { colors: { top: "#cccccc", front: "#b8b8b8", side: "#828282" }, glyphs: "%#%#+" },
-};
+const partsState = createMaterialState(objects);
+let selectedPart = null;
 
-const characterSets = {
-  mixed: "",
-  solid: "@#",
-  linear: "/\\|-+",
-  minimal: ".:+",
-};
-
-function hash32(value) {
-  value = Math.imul(value ^ (value >>> 16), 0x7feb352d);
-  value = Math.imul(value ^ (value >>> 15), 0x846ca68b);
-  return (value ^ (value >>> 16)) >>> 0;
+function glyphStyle(objectId, face) {
+  const material = resolveMaterial(face, partsState[objectId][face.part], settings.characterSet, settings.density);
+  return prepareGlyphs(objectId, face.id, settings.seed, material);
 }
 
-function faceKey(id) {
-  // Числовые ключи граней куба сохраняют рисунок из предыдущей версии.
-  if (typeof id === "number") return id + 1;
-  let key = 0;
-  for (const character of id) key = Math.imul(key, 31) + character.charCodeAt(0) | 0;
-  return key;
-}
+function drawCell(style, column, row, x, y, columnStep, rowStep, baselineOffset) {
+  const glyph = computeGlyph(style, column, row);
+  if (!glyph) return 0;
 
-function drawCell(face, column, row, x, y) {
-  const key = settings.seed ^ Math.imul(face.key, 0x9e3779b1)
-    ^ Math.imul(column, 0x85ebca77) ^ Math.imul(row, 0xc2b2ae3d);
-  // Отдельный хеш для плотности сохраняет символ при изменении порога.
-  if (hash32(key ^ 0xa5a5a5a5) >= settings.density * (0x100000000 / 100)) return 0;
-
-  const material = materials[face.material];
-  const glyphs = characterSets[settings.characterSet] || material.glyphs;
-  context.fillStyle = material.colors?.[face.tone] || material.color;
-  context.fillText(glyphs[hash32(key) % glyphs.length], x, y);
+  const centerX = x + glyph.dx * columnStep;
+  const centerY = y + glyph.dy * rowStep;
+  context.fillStyle = glyph.color;
+  if (glyph.rotation === 0 && glyph.scale === 1) {
+    context.fillText(glyph.text, centerX, centerY + baselineOffset);
+  } else {
+    context.save();
+    context.translate(centerX, centerY);
+    context.rotate(glyph.rotation);
+    context.scale(glyph.scale, glyph.scale);
+    context.fillText(glyph.text, 0, baselineOffset);
+    context.restore();
+  }
   return 1;
 }
 
 function measureGrid(context) {
   const metrics = context.measureText("M");
   const glyphs = new Set(
-    Object.values(materials).map(material => material.glyphs).join("")
+    Object.values(baseMaterials).map(material => material.glyphs).join("")
     + Object.values(characterSets).join(""),
   );
   const glyphMetrics = [...glyphs].map(glyph => context.measureText(glyph));
@@ -88,7 +68,6 @@ const canvas = document.querySelector("canvas");
 const context = canvas.getContext("2d");
 const scenes = Object.fromEntries(objects.map(object => {
   const scene = prepareObject(object);
-  for (const face of scene.surfaces) face.key = faceKey(face.id);
   return [scene.id, scene];
 }));
 
@@ -103,7 +82,7 @@ function clipToFace(face, scale) {
   context.clip();
 }
 
-function renderScreenGrid({ bounds, surfaces }, scale, { cellWidth, cellHeight, baselineOffset }) {
+function renderScreenGrid({ id, bounds, surfaces }, scale, { cellWidth, cellHeight, baselineOffset }) {
   const cellsByFace = new Map();
   let potential = 0;
   let drawn = 0;
@@ -122,21 +101,23 @@ function renderScreenGrid({ bounds, surfaces }, scale, { cellWidth, cellHeight, 
   }
 
   for (const [face, cells] of cellsByFace) {
+    const style = glyphStyle(id, face);
     context.save();
     clipToFace(face, scale);
     for (const [column, row, x, y] of cells) {
-      drawn += drawCell(face, column, row, x, y + baselineOffset);
+      drawn += drawCell(style, column, row, x, y, cellWidth, cellHeight, baselineOffset);
     }
     context.restore();
   }
   return { potential, drawn };
 }
 
-function renderSurfaceGrid({ surfaces }, scale, { cellWidth, cellHeight, baselineOffset }) {
+function renderSurfaceGrid({ id, surfaces }, scale, { cellWidth, cellHeight, baselineOffset }) {
   let potential = 0;
   let drawn = 0;
 
   for (const face of surfaces) {
+    const style = glyphStyle(id, face);
     const [x, y] = face.grid.origin.map(value => value * scale);
     const [ux, uy] = face.grid.along.map(value => value * scale);
     const [vx, vy] = face.grid.down.map(value => value * scale);
@@ -161,8 +142,8 @@ function renderSurfaceGrid({ surfaces }, scale, { cellWidth, cellHeight, baselin
         const centerY = (y + u * uy + v * vy) / scale;
         if (nearestFace(surfaces, centerX, centerY) !== face) continue;
         potential++;
-        drawn += drawCell(face, column, row,
-          (column + 0.5) * columnStep, (row + 0.5) * rowStep + baselineOffset);
+        drawn += drawCell(style, column, row, (column + 0.5) * columnStep, (row + 0.5) * rowStep,
+          columnStep, rowStep, baselineOffset);
       }
     }
     context.restore();
@@ -229,6 +210,107 @@ const sliderValues = {
   density: document.getElementById("density-value"),
 };
 
+const partLabels = {
+  roof: "Roof", walls: "Walls", frame: "Frame", foundation: "Foundation",
+  door: "Door", windows: "Windows", chimney: "Chimney",
+  top: "Top", left: "Left", right: "Right", bottom: "Bottom", west: "West", back: "Back",
+};
+const partsList = document.getElementById("parts");
+const localSet = document.getElementById("material-character-set");
+const materialTarget = document.getElementById("material-target");
+const materialSliders = {};
+
+function currentMaterials() {
+  return selectedMaterials(partsState, settings.object, selectedPart);
+}
+
+function syncMaterialControls() {
+  const materials = currentMaterials();
+  materialTarget.textContent = selectedPart === null ? "All Parts" : partLabels[selectedPart];
+  localSet.value = commonMaterialValue(materials, "characterSet") ?? "";
+  for (const [field, { input, output }] of Object.entries(materialSliders)) {
+    const value = commonMaterialValue(materials, field);
+    const mixed = value === null;
+    input.value = mixed ? materialFields[field].max / 2 : value;
+    input.toggleAttribute("data-mixed", mixed);
+    output.value = mixed ? "Mixed" : `${value}%`;
+    input.setAttribute("aria-valuetext", output.value);
+  }
+  for (const button of presetsList.children) {
+    const matches = Object.entries(effectPresets[button.textContent])
+      .every(([field, value]) => commonMaterialValue(materials, field) === value);
+    button.setAttribute("aria-pressed", String(matches));
+  }
+}
+
+function syncParts() {
+  const list = [[null, "All Parts"], ...Object.keys(partsState[settings.object]).map(part => [part, partLabels[part]])];
+  const buttons = list.map(([part, label]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.setAttribute("aria-pressed", String(part === selectedPart));
+    button.onclick = () => {
+      selectedPart = part;
+      partsList.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
+      button.setAttribute("aria-pressed", "true");
+      syncMaterialControls();
+    };
+    return button;
+  });
+  partsList.replaceChildren(...buttons);
+}
+
+const sliderTemplate = document.getElementById("material-slider");
+const slidersContainer = document.getElementById("material-fields");
+for (const [field, { label, max }] of Object.entries(materialFields)) {
+  const slider = sliderTemplate.content.firstElementChild.cloneNode(true);
+  const input = slider.querySelector("input");
+  const output = slider.querySelector("output");
+  input.id = `material-${field}`;
+  input.max = max;
+  output.htmlFor.value = input.id;
+  const caption = slider.querySelector("label");
+  caption.htmlFor = input.id;
+  caption.textContent = label;
+  materialSliders[field] = { input, output };
+  const update = () => {
+    setMaterialValue(currentMaterials(), field, input.valueAsNumber);
+    syncMaterialControls();
+    render();
+  };
+  input.addEventListener("input", update);
+  // A click at the thumb's starting position also resolves a mixed range.
+  input.addEventListener("pointerup", () => {
+    if (input.hasAttribute("data-mixed")) update();
+  });
+  slidersContainer.append(slider);
+}
+
+const presetsList = document.getElementById("presets");
+for (const preset of Object.keys(effectPresets)) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = preset;
+  button.onclick = () => {
+    applyEffectPreset(currentMaterials(), preset);
+    syncMaterialControls();
+    render();
+  };
+  presetsList.append(button);
+}
+
+localSet.addEventListener("change", () => {
+  setMaterialValue(currentMaterials(), "characterSet", localSet.value);
+  syncMaterialControls();
+  render();
+});
+document.getElementById("reset-material").addEventListener("click", () => {
+  resetMaterials(currentMaterials());
+  syncMaterialControls();
+  render();
+});
+
 function syncControls() {
   canvas.setAttribute("aria-label", `Isometric ASCII rendering of ${settings.object}`);
   for (const [name, control] of Object.entries(controls)) {
@@ -243,7 +325,12 @@ function syncControls() {
 for (const name of ["object", "mode", "characterSet"]) {
   controls[name].addEventListener("change", () => {
     settings[name] = controls[name].value;
-    if (name === "object") syncControls();
+    if (name === "object") {
+      selectedPart = null;
+      syncControls();
+      syncParts();
+      syncMaterialControls();
+    }
     render();
   });
 }
@@ -276,9 +363,15 @@ document.getElementById("random").addEventListener("click", () => {
 });
 document.getElementById("reset").addEventListener("click", () => {
   Object.assign(settings, DEFAULTS);
+  for (const object of objects) resetMaterials(selectedMaterials(partsState, object.id, null));
+  selectedPart = null;
   syncControls();
+  syncParts();
+  syncMaterialControls();
   render();
 });
 
 syncControls();
+syncParts();
+syncMaterialControls();
 new ResizeObserver(render).observe(canvas);
