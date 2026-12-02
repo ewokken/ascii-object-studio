@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ASCII Object Studio — Rendering Lab 0.0.1</title>
+  <title>ASCII Object Studio — Rendering Lab 0.0.2</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script src="main.js" defer></script>
@@ -11,12 +11,62 @@
 <body>
   <header>
     <h1>ASCII OBJECT STUDIO</h1>
-    <p>RENDERING LAB 0.0.1</p>
+    <p>RENDERING LAB 0.0.2</p>
   </header>
   <main>
-    <canvas role="img" aria-label="Isometric ASCII cube with three gray faces">
-      Isometric ASCII cube with three gray faces.
-    </canvas>
+    <div class="viewport">
+      <canvas role="img" aria-label="Isometric ASCII cube">
+        Isometric ASCII cube.
+      </canvas>
+    </div>
+    <aside aria-label="Rendering controls">
+      <div class="parameters">
+        <div class="control">
+          <label for="rendering-mode">Rendering Mode</label>
+          <select id="rendering-mode">
+            <option value="screen" selected>Screen Grid</option>
+            <option value="surface">Surface Grid</option>
+          </select>
+        </div>
+        <div class="control">
+          <div class="control-heading">
+            <label for="resolution">Resolution</label>
+            <output id="resolution-value" for="resolution">100%</output>
+          </div>
+          <input id="resolution" type="range" min="50" max="180" step="5" value="100">
+        </div>
+        <div class="control">
+          <div class="control-heading">
+            <label for="density">Density</label>
+            <output id="density-value" for="density">100%</output>
+          </div>
+          <input id="density" type="range" min="0" max="100" value="100">
+        </div>
+        <div class="control">
+          <label for="character-set">Character Set</label>
+          <select id="character-set">
+            <option value="mixed" selected>Mixed</option>
+            <option value="solid">Solid</option>
+            <option value="linear">Linear</option>
+            <option value="minimal">Minimal</option>
+          </select>
+        </div>
+        <div class="control">
+          <label for="seed">Seed</label>
+          <div class="seed-controls">
+            <input id="seed" type="number" min="0" max="4294967295" step="1" value="1" required>
+            <button id="random" type="button">Random</button>
+          </div>
+        </div>
+        <button id="reset" type="button">Reset</button>
+      </div>
+      <dl class="stats" aria-label="Render statistics">
+        <dt>Algorithm</dt><dd id="stat-mode">—</dd>
+        <dt>Potential cells</dt><dd id="stat-cells">—</dd>
+        <dt>Drawn glyphs</dt><dd id="stat-glyphs">—</dd>
+        <dt>Last render</dt><dd id="stat-time">—</dd>
+      </dl>
+    </aside>
   </main>
 </body>
 </html>
