@@ -24,11 +24,24 @@ function sampleSigned(key, salt) {
   return hash32(key ^ salt) / uint32Range * 2 - 1;
 }
 
+// Smooth interpolation between seeded control points, including negative cells.
+function surfaceNoise(seed, x, y) {
+  const i = Math.floor(x), j = Math.floor(y);
+  const u = x - i, v = y - j;
+  const a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+  const top = sampleSigned(gridKey(seed, i, j), 0) * (1 - a)
+    + sampleSigned(gridKey(seed, i + 1, j), 0) * a;
+  const bottom = sampleSigned(gridKey(seed, i, j + 1), 0) * (1 - a)
+    + sampleSigned(gridKey(seed, i + 1, j + 1), 0) * a;
+  return top * (1 - b) + bottom * b;
+}
+
 function prepareGlyphs(objectId, id, seed, material) {
   const faceSeed = seed ^ Math.imul(faceKey(id), 0x9e3779b1);
   // Новые эффекты включают ключ объекта. Символы и плотность используют ключи LAB-003.
   const effectSeed = hash32(faceSeed ^ hash32(faceKey(objectId)));
-  return { ...material, faceSeed, effectSeed, densityLimit: material.density * uint32Range };
+  const palette = material.clusters > 0 ? [...new Set(material.glyphs)] : null;
+  return { ...material, palette, faceSeed, effectSeed, densityLimit: material.density * uint32Range };
 }
 
 const grayColors = Array.from({ length: 256 }, (_, value) => {
@@ -44,7 +57,14 @@ function glyphColor(gray, gain) {
 
 function computeGlyph(style, column, row) {
   const key = gridKey(style.faceSeed, column, row);
-  if (hash32(key ^ 0xa5a5a5a5) >= style.densityLimit) return null;
+  let limit = style.densityLimit;
+  if (style.densityField > 0) {
+    // At full density, dense patches stay filled and thin patches lose glyphs.
+    const field = surfaceNoise(style.effectSeed ^ 0x3728ffa3, column / 6, row / 4);
+    const thinning = Math.max(0, Math.min(1, 0.38 + field));
+    limit *= 1 - thinning * style.densityField / 100;
+  }
+  if (hash32(key ^ 0xa5a5a5a5) >= limit) return null;
 
   if (style.fragmentation > 0) {
     // Четыре столбца и три строки используют общий порог. Блоки соседних полос сдвинуты.
@@ -61,6 +81,12 @@ function computeGlyph(style, column, row) {
     dx = sampleSigned(effectKey, 0xf1378a29) * style.jitter * 0.0028;
     dy = sampleSigned(effectKey, 0xed29a447) * style.jitter * 0.0028;
   }
+  if (style.distortion > 0) {
+    // Offsets in cell units. Neighbors move together without changing visibility.
+    const strength = style.distortion / 100;
+    dx += 0.95 * strength * surfaceNoise(style.effectSeed ^ 0x7d1d982f, column / 6, row / 4);
+    dy += 0.65 * strength * surfaceNoise(style.effectSeed ^ 0x20c67951, column / 6, row / 4);
+  }
   if (style.shift > 0) {
     const stripKey = gridKey(style.effectSeed, 0, Math.floor(row / 2));
     const offset = sampleSigned(stripKey, 0x1b7af61d);
@@ -70,8 +96,15 @@ function computeGlyph(style, column, row) {
   const gain = style.brightness / 100 * (1 + (style.variation > 0
     ? sampleSigned(effectKey, 0x349e324a) * style.variation * 0.003
     : 0));
+  let text = style.glyphs[hash32(key) % style.glyphs.length];
+  if (style.clusters > 0 && hash32(effectKey ^ 0xd951bb23) / uint32Range < style.clusters / 100) {
+    // Each patch favors one symbol from the active material's own alphabet.
+    const field = surfaceNoise(style.effectSeed ^ 0xf3cb7c35, column / 5, row / 4);
+    const t = Math.max(0, Math.min(1, 0.5 + field * 0.75));
+    text = style.palette[Math.min(style.palette.length - 1, Math.floor(t * style.palette.length))];
+  }
   return {
-    text: style.glyphs[hash32(key) % style.glyphs.length],
+    text,
     color: gain === 1 ? style.color : glyphColor(style.gray, gain),
     dx,
     dy,

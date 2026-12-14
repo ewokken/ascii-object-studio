@@ -24,6 +24,9 @@ const characterSets = {
 const materialFields = {
   density:       { label: "Local Density", max: 200, initial: 100 },
   brightness:    { label: "Base Brightness", max: 200, initial: 100 },
+  densityField:  { label: "Density Field", max: 100, initial: 0 },
+  distortion:    { label: "Grid Distortion", max: 100, initial: 0 },
+  clusters:      { label: "Character Clusters", max: 100, initial: 0 },
   jitter:        { label: "Jitter", max: 100, initial: 0 },
   scale:         { label: "Scale Variation", max: 100, initial: 0 },
   rotation:      { label: "Rotation Variation", max: 100, initial: 0 },
@@ -35,11 +38,14 @@ const materialDefaults = {
   characterSet: "inherit",
   ...Object.fromEntries(Object.entries(materialFields).map(([field, { initial }]) => [field, initial])),
 };
+const flatSurface = { densityField: 0, distortion: 0, clusters: 0 };
 const effectPresets = {
-  Stable:     { jitter:  0, scale:  0, rotation:  0, variation:  0, shift:  0, fragmentation:  0 },
-  Unstable:   { jitter: 52, scale: 34, rotation: 36, variation: 35, shift:  0, fragmentation:  0 },
-  Corrupted:  { jitter: 30, scale: 30, rotation: 29, variation: 36, shift: 90, fragmentation: 24 },
-  Dissolving: { jitter: 72, scale: 50, rotation: 55, variation: 58, shift: 40, fragmentation: 47 },
+  Stable:     { ...flatSurface, jitter:  0, scale:  0, rotation:  0, variation:  0, shift:  0, fragmentation:  0 },
+  Drift:      { densityField: 46, distortion: 78, clusters: 80,
+                jitter: 0, scale: 0, rotation: 0, variation: 0, shift: 0, fragmentation: 0 },
+  Unstable:   { ...flatSurface, jitter: 52, scale: 34, rotation: 36, variation: 35, shift:  0, fragmentation:  0 },
+  Corrupted:  { ...flatSurface, jitter: 30, scale: 30, rotation: 29, variation: 36, shift: 90, fragmentation: 24 },
+  Dissolving: { ...flatSurface, jitter: 72, scale: 50, rotation: 55, variation: 58, shift: 40, fragmentation: 47 },
 };
 
 function createMaterialState(models) {

@@ -109,3 +109,39 @@ test("maximum effects have finite, bounded transforms and fragmentation 100 clea
   assert.ok(grid(style({ brightness: 0 })).every(glyph => glyph.color === "#000000"));
   assert.ok(grid(style({ fragmentation: 100 })).every(glyph => glyph === null));
 });
+
+test("Density Field thins monotonically and respects zero density", () => {
+  const half = grid(style({ densityField: 50 }));
+  const full = grid(style({ densityField: 100 }));
+  assert.ok(full.some(Boolean) && full.filter(Boolean).length < half.filter(Boolean).length);
+  full.forEach((g, i) => { if (g) assert.deepEqual(g, half[i]); });
+  assert.ok(grid(style({ densityField: 100, density: 0 })).every(g => g === null));
+});
+
+test("Grid Distortion moves neighbors smoothly across zero and preserves text", () => {
+  const warped = grid(style({ distortion: 100 }));
+  const base = grid(style());
+  assert.ok(warped.some(g => Math.abs(g.dx) > 0.1 && Math.abs(g.dy) > 0.1));
+  warped.forEach(({ dx, dy, ...rest }, i) => {
+    assert.deepEqual({ ...rest, dx: 0, dy: 0 }, base[i]);
+    assert.ok(Math.abs(dx) <= 0.95 && Math.abs(dy) <= 0.65);
+    if (i % 20) assert.ok(Math.abs(dx - warped[i - 1].dx) < 0.48);
+    if (i >= 20) assert.ok(Math.abs(dy - warped[i - 20].dy) < 0.49);
+  });
+});
+
+test("clusters favor neighboring symbols from the local set", () => {
+  const sample = clusters => grid(style({ clusters, characterSet: "linear" }));
+  const matches = cells => cells.filter((g,i) => i % 20 && g.text === cells[i - 1].text).length;
+  const clustered = sample(100);
+  assert.ok(matches(clustered) > matches(sample(0)));
+  assert.ok(clustered.every(g => "/\\|-+".includes(g.text)));
+});
+
+test("surface effects reproduce by seed and respect total fragmentation", () => {
+  const effects = { distortion: 78, clusters: 80, densityField: 46 };
+  const cells = grid(style(effects, 17));
+  assert.notDeepEqual(cells, grid(style(effects, 23)));
+  assert.deepEqual(cells, grid(style(effects, 17)));
+  assert.ok(grid(style({ ...effects, fragmentation: 100 })).every(g => g === null));
+});
