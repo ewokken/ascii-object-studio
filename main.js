@@ -73,7 +73,7 @@ function measureGrid(context) {
 
 // Renderer — отрисовка
 const canvas = document.querySelector("canvas");
-const context = canvas.getContext("2d");
+let context = canvas.getContext("2d");
 const scenes = Object.fromEntries(objects.map(object => {
   const scene = prepareObject(object);
   return [scene.id, scene];
@@ -176,6 +176,15 @@ function render() {
   context.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
   context.translate(width / 2, height / 2);
 
+  const { potential, drawn } = drawScene(width, height);
+  const elapsed = performance.now() - start;
+  stats.mode.textContent = controls.mode.selectedOptions[0].textContent;
+  stats.cells.textContent = potential;
+  stats.glyphs.textContent = drawn;
+  stats.time.textContent = `${elapsed.toFixed(2)} ms`;
+}
+
+function drawScene(width, height) {
   const scene = scenes[settings.object];
   const sceneWidth = scene.bounds.right - scene.bounds.left;
   const sceneHeight = scene.bounds.bottom - scene.bounds.top;
@@ -190,12 +199,7 @@ function render() {
   context.textBaseline = "alphabetic";
 
   const metrics = measureGrid(context);
-  const { potential, drawn } = renderers[settings.mode](scene, scale, metrics);
-  const elapsed = performance.now() - start;
-  stats.mode.textContent = controls.mode.selectedOptions[0].textContent;
-  stats.cells.textContent = potential;
-  stats.glyphs.textContent = drawn;
-  stats.time.textContent = `${elapsed.toFixed(2)} ms`;
+  return renderers[settings.mode](scene, scale, metrics);
 }
 
 // Controls — управление

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ASCII Object Studio — Motion Lab 0.0.7</title>
+  <title>ASCII Object Studio — Motion Lab 0.0.8</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script src="geometry.js" defer></script>
@@ -12,11 +12,12 @@
   <script src="effects.js" defer></script>
   <script src="motion.js" defer></script>
   <script src="main.js" defer></script>
+  <script src="gif.js" defer></script>
 </head>
 <body>
   <header>
     <h1>ASCII OBJECT STUDIO</h1>
-    <p>MOTION LAB 0.0.7</p>
+    <p>MOTION LAB 0.0.8</p>
   </header>
   <main>
     <nav class="parts-panel" aria-labelledby="parts-heading">
@@ -40,6 +41,7 @@
           <option value="glitch">Micro Glitch</option>
           <option value="off">Off</option>
         </select>
+        <button id="export-gif" type="button" title="640 × 640 · 6 s · 15 fps" aria-live="polite">Export GIF</button>
         <label for="speed">Speed</label>
         <select id="speed">
           <option value="0.25">0.25×</option><option value="0.5">0.5×</option>

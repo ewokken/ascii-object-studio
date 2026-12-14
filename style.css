@@ -263,3 +263,5 @@ header p { color:#a1e5c4; }
 @media(max-height:550px) and (max-width:800px) { .scene { position:static; } }
 #random-material { color:#a1e5c4; border-color:#4c7864; }
 .material-slider output { white-space:nowrap; }
+#export-gif { order:1; min-width:105px; border-color:#4c7864; color:#a1e5c4; }
+#export-gif:disabled { cursor:progress; }
