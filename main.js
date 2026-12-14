@@ -19,11 +19,19 @@ let selectedPart = null;
 
 function glyphStyle(objectId, face) {
   const material = resolveMaterial(face, partsState[objectId][face.part], settings.characterSet, settings.density);
-  return prepareGlyphs(objectId, face.id, settings.seed, material);
+  const style = prepareGlyphs(objectId, face.id, settings.seed, material);
+  style.part = face.part;
+  return style;
 }
 
-function drawCell(style, column, row, x, y, columnStep, rowStep, baselineOffset) {
-  const glyph = computeGlyph(style, column, row);
+function drawCell(style, column, row, x, y, columnStep, rowStep, baselineOffset, worldX, worldY) {
+  let glyph = computeGlyph(style, column, row);
+  if (glyph && motion.time) {
+    const scene = scenes[settings.object];
+    const height = scene.bounds.bottom - scene.bounds.top;
+    glyph = animateGlyph(glyph, style, column, row, (worldX - scene.centerX) / height,
+      (worldY - scene.bounds.top) / height);
+  }
   if (!glyph) return 0;
 
   const centerX = x + glyph.dx * columnStep;
@@ -105,7 +113,7 @@ function renderScreenGrid({ id, bounds, surfaces }, scale, { cellWidth, cellHeig
     context.save();
     clipToFace(face, scale);
     for (const [column, row, x, y] of cells) {
-      drawn += drawCell(style, column, row, x, y, cellWidth, cellHeight, baselineOffset);
+      drawn += drawCell(style, column, row, x, y, cellWidth, cellHeight, baselineOffset, x / scale, y / scale);
     }
     context.restore();
   }
@@ -143,7 +151,7 @@ function renderSurfaceGrid({ id, surfaces }, scale, { cellWidth, cellHeight, bas
         if (nearestFace(surfaces, centerX, centerY) !== face) continue;
         potential++;
         drawn += drawCell(style, column, row, (column + 0.5) * columnStep, (row + 0.5) * rowStep,
-          columnStep, rowStep, baselineOffset);
+          columnStep, rowStep, baselineOffset, centerX, centerY);
       }
     }
     context.restore();
@@ -362,6 +370,12 @@ document.getElementById("random").addEventListener("click", () => {
   render();
 });
 document.getElementById("reset").addEventListener("click", () => {
+  setPlaying(false);
+  motion.time = 0;
+  animation.value = motion.mode = "instability";
+  speed.value = "1";
+  motion.speed = 1;
+  play.disabled = speed.disabled = false;
   Object.assign(settings, DEFAULTS);
   for (const object of objects) resetMaterials(selectedMaterials(partsState, object.id, null));
   selectedPart = null;
@@ -375,3 +389,36 @@ syncControls();
 syncParts();
 syncMaterialControls();
 new ResizeObserver(render).observe(canvas);
+
+const play = document.getElementById("play");
+const animation = document.getElementById("animation");
+const speed = document.getElementById("speed");
+let pendingFrame, lastFrame = null;
+
+function tick(now) {
+  if (lastFrame === null) lastFrame = now;
+  const elapsed = now - lastFrame;
+  if (elapsed >= 1000 / 30 - 1) {
+    motion.time += Math.min(elapsed, 150) * 0.001 * motion.speed;
+    lastFrame = now;
+    render();
+  }
+  pendingFrame = requestAnimationFrame(tick);
+}
+function setPlaying(value) {
+  cancelAnimationFrame(pendingFrame);
+  motion.playing = value;
+  lastFrame = null;
+  play.textContent = value ? "Ⅱ Pause" : "▶ Play";
+  if (value && !document.hidden) pendingFrame = requestAnimationFrame(tick);
+}
+play.onclick = () => setPlaying(!motion.playing);
+animation.onchange = () => {
+  motion.mode = animation.value;
+  motion.time = 0;
+  play.disabled = speed.disabled = motion.mode === "off";
+  setPlaying(!play.disabled);
+  render();
+};
+speed.onchange = () => { motion.speed = Number(speed.value); };
+document.addEventListener("visibilitychange", () => setPlaying(motion.playing));

@@ -3,19 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ASCII Object Studio — Rendering Lab 0.0.5</title>
+  <title>ASCII Object Studio — Motion Lab 0.0.6</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script src="geometry.js" defer></script>
   <script src="objects.js" defer></script>
   <script src="materials.js" defer></script>
   <script src="effects.js" defer></script>
+  <script src="motion.js" defer></script>
   <script src="main.js" defer></script>
 </head>
 <body>
   <header>
     <h1>ASCII OBJECT STUDIO</h1>
-    <p>RENDERING LAB 0.0.5</p>
+    <p>MOTION LAB 0.0.6</p>
   </header>
   <main>
     <nav class="parts-panel" aria-labelledby="parts-heading">
@@ -27,6 +28,24 @@
         <canvas role="img" aria-label="Isometric ASCII rendering of House_01">
           Isometric ASCII rendering of House_01.
         </canvas>
+      </div>
+      <div class="transport" role="group" aria-label="Animation">
+        <button id="play" type="button">▶ Play</button>
+        <label for="animation">Motion</label>
+        <select id="animation">
+          <option value="instability">Instability</option>
+          <option value="noise">Digital Noise</option>
+          <option value="breath">Breathing</option>
+          <option value="flow">Data Flow</option>
+          <option value="glitch">Glitch</option>
+          <option value="off">Off</option>
+        </select>
+        <label for="speed">Speed</label>
+        <select id="speed">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+          <option selected value="1">1×</option><option value="1.5">1.5×</option>
+          <option value="2">2×</option>
+        </select>
       </div>
       <dl class="stats" aria-label="Render statistics">
         <div><dt>Algorithm</dt><dd id="stat-mode">—</dd></div>
