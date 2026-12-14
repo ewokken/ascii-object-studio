@@ -103,3 +103,24 @@ if (typeof module !== "undefined" && module.exports) {
     resetMaterials, applyEffectPreset, resolveMaterial, materialDefaults, effectPresets,
   };
 }
+
+// Structural details get narrower ranges to keep the silhouette legible.
+function randomizeMaterial(part, material, random = Math.random) {
+  const support = ["frame", "foundation", "door", "windows", "chimney"].includes(part);
+  const roof = part === "roof";
+  const pick = (min, max) => min + Math.floor(random() * (max - min + 1));
+  Object.assign(material, {
+    density: pick(support ? 96 : roof ? 75 : 86, 100),
+    brightness: pick(support ? 94 : roof ? 80 : 88, support ? 110 : roof ? 120 : 112),
+    densityField: pick(0, support ? 6 : 22),
+    distortion: support ? pick(0, 9) : pick(10, 35),
+    clusters: pick(10, support ? 35 : 78),
+    jitter: pick(0, support ? 6 : 20),
+    scale: pick(0, support ? 7 : 20),
+    rotation: pick(0, support ? 4 : 16),
+    variation: pick(5, support ? 20 : 48),
+    shift: pick(0, support ? 0 : 9),
+    fragmentation: pick(0, support ? 0 : roof ? 5 : 2),
+  });
+}
+if (typeof module !== "undefined" && module.exports) module.exports.randomizeMaterial = randomizeMaterial;

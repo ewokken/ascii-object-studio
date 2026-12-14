@@ -76,3 +76,21 @@ test("material parameters clamp at their own bounds and reject invalid input", (
   setMaterialValue([material], "characterSet", "invalid");
   assert.equal(material.characterSet, "inherit");
 });
+
+test('generation protects details, preserves alphabet and respects roof limits',()=>{
+  const { randomizeMaterial }=require('../materials.js');
+  const limits=require('../materials.js').materialDefaults;
+  for(const part of ['roof','walls','frame','windows','top']){
+    for(const n of [0,0.5,0.999999]){
+      const m={characterSet:'linear'};
+      randomizeMaterial(part,m,()=>n);
+      assert.equal(m.characterSet,'linear');
+      for(const key of Object.keys(limits)) if(key!=='characterSet')assert(Number.isInteger(m[key]));
+      if(part==='roof'){
+        assert(m.density>=75 && m.density<=100 && m.brightness>=80 && m.brightness<=120);
+        assert(m.distortion>=10 && m.distortion<=35 && m.jitter<=20 && m.fragmentation<=5);
+      }
+      if(['frame','windows'].includes(part))assert.equal(m.fragmentation+m.shift,0);
+    }
+  }
+});

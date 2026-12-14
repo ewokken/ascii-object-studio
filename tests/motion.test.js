@@ -9,11 +9,11 @@ for(const file of ['effects.js','motion.js'])
 const state = vm.runInContext('motion',ctx);
 const style = Object.freeze({part:'roof',glyphs:'-+=',effectSeed:42});
 const glyph = {text:'-',color:'#808080',dx:0,dy:0,scale:1};
-for(const mode of ['instability','noise','flow','breath','glitch']) {
+for(const mode of ['instability','noise','flow','signal','glitch']) {
   test(mode+' is repeatable and respects the material alphabet',()=>{
     state.mode=mode;
     state.time=0;
-    const frame=()=>Array.from({length:36},(_,r)=>ctx.animateGlyph({...glyph},style,3,r,0.2,r/36));
+    const frame=()=>Array.from({length:360},(_,i)=>ctx.animateGlyph({...glyph},style,i%10,Math.floor(i/10), (i%10-5)/20,Math.floor(i/10)/36));
     const still=frame();
     assert(still.every(g=>g.text===glyph.text && g.color===glyph.color));
     let changed=false;
@@ -24,6 +24,8 @@ for(const mode of ['instability','noise','flow','breath','glitch']) {
       changed ||= JSON.stringify(a)!==JSON.stringify(still);
       for(const g of a) if(g){
         assert(style.glyphs.includes(g.text));
+        if(mode==='signal') assert.deepEqual([g.dx,g.dy,g.scale],[0,0,1]);
+        if(mode==='glitch') assert(Math.abs(g.dx)<=0.72);
         assert.match(g.color,/^#[a-f0-9]{6}$/i);
         assert(Number.isFinite(g.dx+g.dy+g.scale));
       }

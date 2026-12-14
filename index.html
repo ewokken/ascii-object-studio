@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ASCII Object Studio — Motion Lab 0.0.6</title>
+  <title>ASCII Object Studio — Motion Lab 0.0.7</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script src="geometry.js" defer></script>
@@ -16,7 +16,7 @@
 <body>
   <header>
     <h1>ASCII OBJECT STUDIO</h1>
-    <p>MOTION LAB 0.0.6</p>
+    <p>MOTION LAB 0.0.7</p>
   </header>
   <main>
     <nav class="parts-panel" aria-labelledby="parts-heading">
@@ -35,9 +35,9 @@
         <select id="animation">
           <option value="instability">Instability</option>
           <option value="noise">Digital Noise</option>
-          <option value="breath">Breathing</option>
+          <option value="signal">Signal Drift</option>
           <option value="flow">Data Flow</option>
-          <option value="glitch">Glitch</option>
+          <option value="glitch">Micro Glitch</option>
           <option value="off">Off</option>
         </select>
         <label for="speed">Speed</label>
@@ -99,7 +99,7 @@
             <label for="seed">Seed</label>
             <div class="seed-controls">
               <input id="seed" type="number" min="0" max="4294967295" step="1" value="1" required>
-              <button id="random" type="button">Random</button>
+              <button id="random" type="button">Random Seed</button>
             </div>
           </div>
           <button id="reset" type="button" class="full-width">Reset</button>
@@ -118,6 +118,7 @@
             <option value="" disabled hidden>Mixed values</option>
           </select>
         </div>
+        <button id="random-material" type="button">Randomize Material</button>
         <div id="material-fields"></div>
         <div class="control">
           <h3 id="presets-heading">Effect Presets</h3>

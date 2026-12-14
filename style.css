@@ -261,3 +261,5 @@ header p { color:#a1e5c4; }
  #play {width:72px}
 }
 @media(max-height:550px) and (max-width:800px) { .scene { position:static; } }
+#random-material { color:#a1e5c4; border-color:#4c7864; }
+.material-slider output { white-space:nowrap; }

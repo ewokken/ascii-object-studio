@@ -239,9 +239,10 @@ function syncMaterialControls() {
   for (const [field, { input, output }] of Object.entries(materialSliders)) {
     const value = commonMaterialValue(materials, field);
     const mixed = value === null;
-    input.value = mixed ? materialFields[field].max / 2 : value;
+    const values = materials.map(m => m[field]);
+    input.value = mixed ? Math.round(values.reduce((a,b) => a+b, 0) / values.length) : value;
     input.toggleAttribute("data-mixed", mixed);
-    output.value = mixed ? "Mixed" : `${value}%`;
+    output.value = mixed ? `${Math.min(...values)}–${Math.max(...values)}%` : `${value}%`;
     input.setAttribute("aria-valuetext", output.value);
   }
   for (const button of presetsList.children) {
@@ -313,6 +314,13 @@ localSet.addEventListener("change", () => {
   syncMaterialControls();
   render();
 });
+document.getElementById("random-material").onclick = () => {
+  for (const [part, material] of Object.entries(partsState[settings.object])) {
+    if (selectedPart === null || selectedPart === part) randomizeMaterial(part, material);
+  }
+  syncMaterialControls();
+  render();
+};
 document.getElementById("reset-material").addEventListener("click", () => {
   resetMaterials(currentMaterials());
   syncMaterialControls();
