@@ -1,0 +1,1463 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII Object Studio — Motion Lab 0.0.7</title>
+  <link rel="icon" href="data:,">
+  <style>
+:root {
+  color-scheme: dark;
+  background: #101010;
+  color: #e2e2e2;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --panel: #151515;
+  --line: #333;
+  --muted: #a9a9a9;
+}
+
+body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  min-height: 480px;
+  margin: 0;
+  font-size: 13px;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 21px clamp(16px, 3vw, 40px);
+  border-bottom: 1px solid var(--line);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(16px, 2.2vw, 20px);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+
+main {
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr) 320px;
+  min-height: 0;
+}
+
+.scene {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.viewport { position: relative; }
+
+canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.parts-panel, .settings-panel {
+  background: var(--panel);
+  overflow: auto;
+  scrollbar-color: #505050 var(--panel);
+}
+
+.parts-panel {
+  padding: 20px 12px;
+  border-right: 1px solid var(--line);
+}
+
+.parts-panel h2 { margin-inline: 8px; }
+
+.settings-panel { border-left: 1px solid var(--line); }
+
+.panel-section {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.panel-section + .panel-section { border-top: 1px solid var(--line); }
+
+h2 {
+  margin: 0 0 9px;
+  font-size: 13px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.panel-section h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+}
+
+#material-target {
+  color: var(--muted);
+  font-weight: normal;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+h3 { margin: 0; font: inherit; }
+
+.parameters, .control, #material-fields {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.global-parameters {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 8px;
+}
+
+.global-parameters .control:has(#seed), .full-width { grid-column: 1 / -1; }
+
+.control-heading, .seed-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+select, input, button {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+
+select, input[type="number"], button {
+  min-height: 31px;
+  padding: 5px 7px;
+  border: 1px solid #525252;
+  border-radius: 0;
+  background: #101010;
+}
+
+.seed-controls input { flex: 1; width: 0; }
+.seed-controls button { flex: none; }
+
+input[aria-invalid="true"] { border: 1px dashed #bfbfbf; }
+
+input[type="range"] {
+  width: 100%;
+  min-height: 17px;
+  accent-color: #c8c8c8;
+}
+
+input[type="range"][data-mixed] { opacity: 0.6; }
+input[type="range"][data-mixed]::-webkit-slider-thumb { opacity: 0; }
+input[type="range"][data-mixed]::-moz-range-thumb { opacity: 0; }
+
+button { cursor: pointer; }
+button:hover { background: #262626; }
+
+#parts {
+  display: grid;
+  gap: 3px;
+}
+
+#parts button {
+  min-height: 35px;
+  border-color: transparent;
+  background: transparent;
+  text-align: left;
+}
+
+#parts button:hover { background: #262626; }
+
+#parts button[aria-pressed="true"], .presets button[aria-pressed="true"] {
+  border-color: #757575;
+  background: #303030;
+}
+
+:is(select, input, button):focus-visible {
+  outline: 2px solid #dedede;
+  outline-offset: 2px;
+}
+
+.material-slider { gap: 1px; }
+.material-slider output { color: var(--muted); }
+
+.presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+output, dd { font-variant-numeric: tabular-nums; }
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 22px;
+  margin: 0;
+  padding: 12px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+
+.stats div { display: flex; gap: 6px; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+
+@media (max-width: 800px) {
+  body { min-height: 100dvh; height: auto; }
+  main { grid-template-columns: minmax(0, 1fr); }
+
+  .parts-panel {
+    padding: 12px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .parts-panel h2 { margin-inline: 0; }
+  #parts { display: flex; flex-wrap: wrap; }
+
+  .scene {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #101010;
+  }
+
+  .viewport { height: clamp(170px, 38dvh, 360px); }
+
+  .settings-panel {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    overflow: visible;
+  }
+}
+.scene { grid-template-rows: minmax(0,1fr) auto auto; }
+.transport {
+ display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+ gap:8px; padding:12px 8px; border-top:1px solid var(--line); background:var(--panel);
+}
+.transport label { color:#bfbfbf; font-size:12px; }
+.transport select, .transport button { min-height:36px; }
+#play { background:#a1e5c4; color:#0d1913; border-color:#a1e5c4; width:88px; font-weight:bold; }
+#play:hover { background:#c1f7da; }
+#play:disabled { background:#333; border-color:#444; color:#aaa; cursor:default; }
+#animation { margin-right:8px; }
+header p { color:#a1e5c4; }
+@media(max-width:980px) {
+ .transport label { position:absolute; clip-path:inset(50%); }
+ .transport {gap:5px}
+ #animation {margin:0}
+ #play {width:72px}
+}
+@media(max-height:550px) and (max-width:800px) { .scene { position:static; } }
+#random-material { color:#a1e5c4; border-color:#4c7864; }
+.material-slider output { white-space:nowrap; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>ASCII OBJECT STUDIO</h1>
+    <p>MOTION LAB 0.0.7</p>
+  </header>
+  <main>
+    <nav class="parts-panel" aria-labelledby="parts-heading">
+      <h2 id="parts-heading">Parts</h2>
+      <div id="parts"></div>
+    </nav>
+    <section class="scene" aria-label="Scene">
+      <div class="viewport">
+        <canvas role="img" aria-label="Isometric ASCII rendering of House_01">
+          Isometric ASCII rendering of House_01.
+        </canvas>
+      </div>
+      <div class="transport" role="group" aria-label="Animation">
+        <button id="play" type="button">▶ Play</button>
+        <label for="animation">Motion</label>
+        <select id="animation">
+          <option value="instability">Instability</option>
+          <option value="noise">Digital Noise</option>
+          <option value="signal">Signal Drift</option>
+          <option value="flow">Data Flow</option>
+          <option value="glitch">Micro Glitch</option>
+          <option value="off">Off</option>
+        </select>
+        <label for="speed">Speed</label>
+        <select id="speed">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+          <option selected value="1">1×</option><option value="1.5">1.5×</option>
+          <option value="2">2×</option>
+        </select>
+      </div>
+      <dl class="stats" aria-label="Render statistics">
+        <div><dt>Algorithm</dt><dd id="stat-mode">—</dd></div>
+        <div><dt>Potential cells</dt><dd id="stat-cells">—</dd></div>
+        <div><dt>Drawn glyphs</dt><dd id="stat-glyphs">—</dd></div>
+        <div><dt>Last render</dt><dd id="stat-time">—</dd></div>
+      </dl>
+    </section>
+    <aside class="settings-panel" aria-label="Rendering controls">
+      <section class="panel-section" aria-labelledby="global-heading">
+        <h2 id="global-heading">Global</h2>
+        <div class="parameters global-parameters">
+          <div class="control">
+            <label for="object">Object</label>
+            <select id="object">
+              <option value="Cube_01">Cube_01</option>
+              <option value="House_01" selected>House_01</option>
+            </select>
+          </div>
+          <div class="control">
+            <label for="rendering-mode">Rendering Mode</label>
+            <select id="rendering-mode">
+              <option value="screen">Screen Grid</option>
+              <option value="surface" selected>Surface Grid</option>
+            </select>
+          </div>
+          <div class="control">
+            <div class="control-heading">
+              <label for="resolution">Resolution</label>
+              <output id="resolution-value" for="resolution">100%</output>
+            </div>
+            <input id="resolution" type="range" min="50" max="180" step="5" value="100">
+          </div>
+          <div class="control">
+            <div class="control-heading">
+              <label for="density">Density</label>
+              <output id="density-value" for="density">100%</output>
+            </div>
+            <input id="density" type="range" min="0" max="100" value="100">
+          </div>
+          <div class="control">
+            <label for="character-set">Character Set</label>
+            <select id="character-set">
+              <option value="mixed" selected>Mixed</option>
+              <option value="solid">Solid</option>
+              <option value="linear">Linear</option>
+              <option value="minimal">Minimal</option>
+            </select>
+          </div>
+          <div class="control">
+            <label for="seed">Seed</label>
+            <div class="seed-controls">
+              <input id="seed" type="number" min="0" max="4294967295" step="1" value="1" required>
+              <button id="random" type="button">Random Seed</button>
+            </div>
+          </div>
+          <button id="reset" type="button" class="full-width">Reset</button>
+        </div>
+      </section>
+      <section class="panel-section material-panel" aria-labelledby="material-heading">
+        <h2 id="material-heading">Material <span id="material-target">All Parts</span></h2>
+        <div class="control">
+          <label for="material-character-set">Local Character Set</label>
+          <select id="material-character-set">
+            <option value="inherit">Use Global</option>
+            <option value="mixed">Mixed (part default)</option>
+            <option value="solid">Solid</option>
+            <option value="linear">Linear</option>
+            <option value="minimal">Minimal</option>
+            <option value="" disabled hidden>Mixed values</option>
+          </select>
+        </div>
+        <button id="random-material" type="button">Randomize Material</button>
+        <div id="material-fields"></div>
+        <div class="control">
+          <h3 id="presets-heading">Effect Presets</h3>
+          <div class="presets" id="presets" role="group" aria-labelledby="presets-heading"></div>
+        </div>
+        <button id="reset-material" type="button">Reset Material</button>
+      </section>
+    </aside>
+  </main>
+  <template id="material-slider">
+    <div class="control material-slider">
+      <div class="control-heading">
+        <label></label>
+        <output></output>
+      </div>
+      <input type="range" min="0">
+    </div>
+  </template>
+<script>
+"use strict";
+
+const EPSILON = 1e-9;
+
+function subtract(a, b) {
+  return a.map((value, index) => value - b[index]);
+}
+
+function dot(a, b) {
+  return a.reduce((sum, value, index) => sum + value * b[index], 0);
+}
+
+function cross(a, b) {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+
+// Ортографическая камера. Глубина растёт в сторону камеры.
+const towardCamera = [1, 1, 1].map(value => value / Math.sqrt(3));
+const screenRight = [1, 0, -1].map(value => value / Math.sqrt(2));
+const screenDown = [1, -2, 1].map(value => value / Math.sqrt(6));
+
+function project(vertex) {
+  return [dot(vertex, screenRight), dot(vertex, screenDown)];
+}
+
+function edgeLine([ax, ay], [bx, by]) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  return [-dy, dx, dy * ax - dx * ay];
+}
+
+function lineValue([a, b, c], x, y) {
+  return a * x + b * y + c;
+}
+
+function polygonArea(polygon) {
+  return polygon.reduce((area, [x, y], index) => {
+    const [nextX, nextY] = polygon[(index + 1) % polygon.length];
+    return area + x * nextY - y * nextX;
+  }, 0) / 2;
+}
+
+function bounds(polygon) {
+  const xs = polygon.map(([x]) => x);
+  const ys = polygon.map(([, y]) => y);
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
+function overlaps(a, b) {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+function clipPolygon(polygon, line, side = 1) {
+  const result = [];
+  for (let index = 0; index < polygon.length; index++) {
+    const point = polygon[index];
+    const next = polygon[(index + 1) % polygon.length];
+    const rawValue = lineValue(line, ...point);
+    const rawNext = lineValue(line, ...next);
+    const value = Math.abs(rawValue) > EPSILON ? side * rawValue : 0;
+    const nextValue = Math.abs(rawNext) > EPSILON ? side * rawNext : 0;
+    if (value >= 0) result.push(point);
+    if ((value < 0 && nextValue > 0) || (value > 0 && nextValue < 0)) {
+      const t = value / (value - nextValue);
+      result.push([point[0] + t * (next[0] - point[0]), point[1] + t * (next[1] - point[1])]);
+    }
+  }
+  return result;
+}
+
+function hasArea(polygon) {
+  return polygon.length >= 3 && polygonArea(polygon) > EPSILON;
+}
+
+function polygonEdges(polygon) {
+  return polygon.map((point, index) => edgeLine(point, polygon[(index + 1) % polygon.length]));
+}
+
+function subtractPolygon(polygon, edges) {
+  // Каждый внешний фрагмент исключён из остатка перед обработкой следующего ребра.
+  const pieces = [];
+  let inside = polygon;
+  for (const edge of edges) {
+    const outside = clipPolygon(inside, edge, -1);
+    if (hasArea(outside)) pieces.push(outside);
+    inside = clipPolygon(inside, edge);
+    if (!hasArea(inside)) return [polygon];
+  }
+  return pieces;
+}
+
+function visibleRegions(face, surfaces) {
+  let regions = [face.outline];
+  for (const other of surfaces) {
+    if (face === other || !overlaps(face.bounds, other.bounds)) continue;
+    const depthDifference = subtract(other.depth, face.depth);
+    if (depthDifference.every(value => Math.abs(value) <= EPSILON) && other.order > face.order) continue;
+
+    // Проекция заслоняет только там, где глубина другой плоскости ближе к камере.
+    let occlusion = clipPolygon(face.outline, depthDifference);
+    for (const edge of other.edges) occlusion = clipPolygon(occlusion, edge);
+    if (!hasArea(occlusion)) continue;
+
+    const edges = polygonEdges(occlusion);
+    const occlusionBounds = bounds(occlusion);
+    regions = regions.flatMap(region => overlaps(bounds(region), occlusionBounds)
+      ? subtractPolygon(region, edges) : [region]);
+    if (regions.length === 0) break;
+  }
+  return regions;
+}
+
+function prepareObject(object) {
+  const projected = object.vertices.map(project);
+  const objectBounds = bounds(projected);
+  const centerX = (objectBounds.left + objectBounds.right) / 2;
+  const centerY = (objectBounds.top + objectBounds.bottom) / 2;
+  const surfaces = object.faces.flatMap((face, order) => {
+    const [a, b, c] = face.indices.map(index => object.vertices[index]);
+    const normal = cross(subtract(b, a), subtract(c, a));
+    const cameraComponent = dot(normal, towardCamera);
+    if (cameraComponent <= EPSILON) return [];
+
+    const outline = face.indices.map(index => projected[index]);
+    if (polygonArea(outline) < 0) outline.reverse();
+    const [origin, columnEnd, rowEnd] = face.grid;
+    return [{
+      ...face,
+      order,
+      outline,
+      bounds: bounds(outline),
+      edges: polygonEdges(outline),
+      depth: [
+        -dot(normal, screenRight) / cameraComponent,
+        -dot(normal, screenDown) / cameraComponent,
+        dot(normal, a) / cameraComponent,
+      ],
+      grid: {
+        origin: project(origin),
+        along: project(subtract(columnEnd, origin)),
+        down: project(subtract(rowEnd, origin)),
+      },
+    }];
+  });
+
+  for (const face of surfaces) {
+    face.regions = visibleRegions(face, surfaces);
+  }
+
+  return {
+    id: object.id,
+    bounds: objectBounds,
+    centerX,
+    centerY,
+    surfaces: surfaces.filter(face => face.regions.length > 0),
+  };
+}
+
+function nearestFace(surfaces, x, y) {
+  let nearest = null;
+  let nearestDepth = -Infinity;
+  for (const face of surfaces) {
+    const { left, right, top, bottom } = face.bounds;
+    if (x < left - EPSILON || x > right + EPSILON || y < top - EPSILON || y > bottom + EPSILON) continue;
+    if (!face.edges.every(edge => lineValue(edge, x, y) >= -EPSILON)) continue;
+    const depth = lineValue(face.depth, x, y);
+    if (depth > nearestDepth + EPSILON) {
+      nearest = face;
+      nearestDepth = depth;
+    }
+  }
+  return nearest;
+}
+</script>
+<script>
+"use strict";
+
+const cubeVertices = [
+  [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+  [-1, -1,  1], [1, -1,  1], [1, 1,  1], [-1, 1,  1],
+];
+
+const cube = {
+  id: "Cube_01",
+  vertices: cubeVertices,
+  faces: [
+    ["top", [3, 7, 6, 2]],
+    ["left", [4, 5, 6, 7]],
+    ["right", [1, 2, 6, 5]],
+    ["bottom", [0, 3, 2, 1], "right"],
+    ["west", [0, 4, 7, 3], "left"],
+    ["back", [0, 1, 5, 4], "right"],
+  ].map(([part, indices, material = part], id) => {
+    const gridOrder = [[0, 3, 1], [3, 2, 0], [2, 1, 3]][id] || [0, 1, 3];
+    return { id, part, indices, grid: gridOrder.map(index => cubeVertices[indices[index]]), material };
+  }),
+};
+
+function createHouse() {
+  const vertices = [];
+  const faces = [];
+
+  function addVertices(points) {
+    const start = vertices.length;
+    vertices.push(...points);
+    return points.map((point, index) => start + index);
+  }
+
+  // Грани выпуклы и обходятся против часовой стрелки при взгляде снаружи.
+  // Три точки grid задают начало, ось столбцов и ось строк в пространстве.
+  function addFace(part, name, indices, gridOrder, tone, grid) {
+    faces.push({
+      id: `${part}/${name}`,
+      part,
+      indices,
+      grid: grid || gridOrder.map(index => vertices[indices[index]]),
+      material: part,
+      tone,
+    });
+  }
+
+  function box(part, name, [x0, x1], [y0, y1], [z0, z1]) {
+    const [a, b, c, d, e, f, g, h] = addVertices([
+      [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+      [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+    ]);
+    addFace(part, `${name}/top`, [d, h, g, c], [0, 3, 1], "top");
+    addFace(part, `${name}/front`, [e, f, g, h], [3, 2, 0], "front");
+    addFace(part, `${name}/right`, [b, c, g, f], [2, 1, 3], "side");
+    addFace(part, `${name}/bottom`, [a, b, f, e], [0, 1, 3], "side");
+    addFace(part, `${name}/left`, [a, e, h, d], [3, 2, 0], "side");
+    addFace(part, `${name}/back`, [a, d, c, b], [2, 1, 3], "side");
+  }
+
+  // Сечение в XY идёт против часовой стрелки. Торцы лежат в плоскостях Z.
+  function prism(part, name, profile, [z0, z1], endGrid) {
+    const back = addVertices(profile.map(([x, y]) => [x, y, z0]));
+    const front = addVertices(profile.map(([x, y]) => [x, y, z1]));
+    addFace(part, `${name}/front`, front, [0, 1, front.length - 1], "front", endGrid?.(z1));
+    addFace(part, `${name}/back`, [...back].reverse(), [0, 1, back.length - 1], "side", endGrid?.(z0));
+    for (let index = 0; index < profile.length; index++) {
+      const next = (index + 1) % profile.length;
+      const tone = profile[next][0] < profile[index][0] ? "top" : "side";
+      addFace(part, `${name}/edge-${index}`, [back[index], back[next], front[next], front[index]], [3, 0, 2], tone);
+    }
+  }
+
+  const width = [-1.7, 1.7];
+  const depth = [-1.35, 1.35];
+  const sill = 0.30;
+  const eaves = 2.45;
+  const ridge = 4.00;
+  const roofEdge = 1.94;
+  const roofDepth = [-1.56, 1.56];
+  const overhangY = eaves - (ridge - eaves) * (roofEdge - width[1]) / width[1];
+
+  box("foundation", "stone-base", [-1.8, 1.8], [0, sill], [-1.45, 1.45]);
+  box("walls", "main", width, [sill, eaves], depth);
+  prism("walls", "gable", [[width[0], eaves], [width[1], eaves], [0, ridge]], depth,
+    z => [[width[0], ridge, z], [width[1], ridge, z], [width[0], eaves, z]]);
+
+  const roofThickness = 0.14;
+  prism("roof", "west-slope", [
+    [-roofEdge, overhangY], [0, ridge], [0, ridge + roofThickness], [-roofEdge, overhangY + roofThickness],
+  ], roofDepth);
+  prism("roof", "east-slope", [
+    [0, ridge], [roofEdge, overhangY], [roofEdge, overhangY + roofThickness], [0, ridge + roofThickness],
+  ], roofDepth);
+
+  const beamWidth = 0.14;
+  for (const [name, x] of [["left", -1.63], ["right", 1.63]]) {
+    box("frame", `front-post-${name}`, [x - beamWidth / 2, x + beamWidth / 2], [sill, eaves], [1.32, 1.43]);
+  }
+  box("frame", "front-tie", width, [eaves - beamWidth, eaves], [1.33, 1.43]);
+  box("frame", "front-sill", width, [sill, sill + beamWidth], [1.34, 1.42]);
+  box("frame", "gable-post", [-0.07, 0.07], [eaves, 3.92], [1.32, 1.43]);
+  for (const [name, z] of [["front", 1.28], ["middle", 0], ["back", -1.28]]) {
+    box("frame", `side-post-${name}`, [1.67, 1.77], [sill, eaves], [z - beamWidth / 2, z + beamWidth / 2]);
+  }
+  box("frame", "side-tie", [1.68, 1.77], [eaves - beamWidth, eaves], depth);
+  box("frame", "side-sill", [1.68, 1.77], [sill, sill + beamWidth], depth);
+  box("door", "planks", [-0.42, 0.42], [sill, 1.83], [1.33, 1.46]);
+
+  for (const [name, x] of [["left", -1.02], ["right", 1.02]]) {
+    box("windows", `front-${name}`, [x - 0.25, x + 0.25], [1.35, 1.98], [1.34, 1.44]);
+    box("frame", `front-window-sill-${name}`, [x - 0.31, x + 0.31], [1.29, 1.37], [1.34, 1.49]);
+  }
+  for (const [name, z] of [["front", 0.63], ["back", -0.63]]) {
+    box("windows", `side-${name}`, [1.68, 1.78], [1.35, 1.98], [z - 0.25, z + 0.25]);
+    box("frame", `side-window-sill-${name}`, [1.68, 1.83], [1.29, 1.37], [z - 0.31, z + 0.31]);
+  }
+
+  box("chimney", "shaft", [0.59, 1.10], [2.77, 4.40], [-0.83, -0.34]);
+  box("chimney", "cap", [0.53, 1.16], [4.33, 4.49], [-0.89, -0.28]);
+
+  return { id: "House_01", vertices, faces };
+}
+
+const objects = [cube, createHouse()];
+</script>
+<script>
+"use strict";
+
+// Material & Glyphs — материалы и символы
+const baseMaterials = {
+  top:   { color: "#dedede", glyphs: "+++==+" },
+  left:  { color: "#999999", glyphs: "###%##" },
+  right: { color: "#626262", glyphs: "::.:.:" },
+  roof:       { colors: { top: "#aeaeae", front: "#dadada", side: "#707070" }, glyphs: "==+=-=" },
+  walls:      { colors: { top: "#dedede", front: "#d8d8d8", side: "#969696" }, glyphs: "+++:+." },
+  frame:      { colors: { top: "#858585", front: "#8e8e8e", side: "#767676" }, glyphs: "#%###" },
+  foundation: { colors: { top: "#b4b4b4", front: "#b8b8b8", side: "#828282" }, glyphs: "%##%#+" },
+  door:       { colors: { top: "#b6b6b6", front: "#a7a7a7", side: "#747474" }, glyphs: "||#||" },
+  windows:    { colors: { top: "#909090", front: "#646464", side: "#555555" }, glyphs: "##%#" },
+  chimney:    { colors: { top: "#cccccc", front: "#b8b8b8", side: "#828282" }, glyphs: "%#%#+" },
+};
+
+const characterSets = {
+  mixed: "",
+  solid: "@#",
+  linear: "/\\|-+",
+  minimal: ".:+",
+};
+
+const materialFields = {
+  density:       { label: "Local Density", max: 200, initial: 100 },
+  brightness:    { label: "Base Brightness", max: 200, initial: 100 },
+  densityField:  { label: "Density Field", max: 100, initial: 0 },
+  distortion:    { label: "Grid Distortion", max: 100, initial: 0 },
+  clusters:      { label: "Character Clusters", max: 100, initial: 0 },
+  jitter:        { label: "Jitter", max: 100, initial: 0 },
+  scale:         { label: "Scale Variation", max: 100, initial: 0 },
+  rotation:      { label: "Rotation Variation", max: 100, initial: 0 },
+  variation:     { label: "Brightness Variation", max: 100, initial: 0 },
+  shift:         { label: "Data Shift", max: 100, initial: 0 },
+  fragmentation: { label: "Fragmentation", max: 100, initial: 0 },
+};
+const materialDefaults = {
+  characterSet: "inherit",
+  ...Object.fromEntries(Object.entries(materialFields).map(([field, { initial }]) => [field, initial])),
+};
+const flatSurface = { densityField: 0, distortion: 0, clusters: 0 };
+const effectPresets = {
+  Stable:     { ...flatSurface, jitter:  0, scale:  0, rotation:  0, variation:  0, shift:  0, fragmentation:  0 },
+  Drift:      { densityField: 46, distortion: 78, clusters: 80,
+                jitter: 0, scale: 0, rotation: 0, variation: 0, shift: 0, fragmentation: 0 },
+  Unstable:   { ...flatSurface, jitter: 52, scale: 34, rotation: 36, variation: 35, shift:  0, fragmentation:  0 },
+  Corrupted:  { ...flatSurface, jitter: 30, scale: 30, rotation: 29, variation: 36, shift: 90, fragmentation: 24 },
+  Dissolving: { ...flatSurface, jitter: 72, scale: 50, rotation: 55, variation: 58, shift: 40, fragmentation: 47 },
+};
+
+function createMaterialState(models) {
+  return Object.fromEntries(models.map(({ id, faces }) => [
+    id, Object.fromEntries([...new Set(faces.map(face => face.part))]
+      .map(part => [part, { ...materialDefaults }])),
+  ]));
+}
+
+function selectedMaterials(state, object, part) {
+  const materials = state[object];
+  return part === null ? Object.values(materials) : [materials[part]];
+}
+
+function commonMaterialValue(materials, field) {
+  const value = materials[0][field];
+  return materials.every(material => material[field] === value) ? value : null;
+}
+
+function setMaterialValue(materials, field, value) {
+  if (field === "characterSet") {
+    if (value !== "inherit" && !Object.hasOwn(characterSets, value)) return;
+  } else {
+    if (!Object.hasOwn(materialFields, field) || !Number.isFinite(value)) return;
+    value = Math.max(0, Math.min(materialFields[field].max, value));
+  }
+  for (const material of materials) material[field] = value;
+}
+
+function resetMaterials(materials) {
+  for (const material of materials) Object.assign(material, materialDefaults);
+}
+
+function applyEffectPreset(materials, preset) {
+  if (!Object.hasOwn(effectPresets, preset)) return;
+  for (const material of materials) Object.assign(material, effectPresets[preset]);
+}
+
+function resolveMaterial(face, material, globalSet, globalDensity) {
+  const base = baseMaterials[face.material];
+  const set = material.characterSet === "inherit" ? globalSet : material.characterSet;
+  const color = base.colors?.[face.tone] || base.color;
+  return {
+    ...material,
+    glyphs: characterSets[set] || base.glyphs,
+    density: Math.min(1, globalDensity * material.density / 10000),
+    gray: Number.parseInt(color.slice(1, 3), 16),
+    color,
+  };
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    createMaterialState, selectedMaterials, commonMaterialValue, setMaterialValue,
+    resetMaterials, applyEffectPreset, resolveMaterial, materialDefaults, effectPresets,
+  };
+}
+
+// Structural details get narrower ranges to keep the silhouette legible.
+function randomizeMaterial(part, material, random = Math.random) {
+  const support = ["frame", "foundation", "door", "windows", "chimney"].includes(part);
+  const roof = part === "roof";
+  const pick = (min, max) => min + Math.floor(random() * (max - min + 1));
+  Object.assign(material, {
+    density: pick(support ? 96 : roof ? 75 : 86, 100),
+    brightness: pick(support ? 94 : roof ? 80 : 88, support ? 110 : roof ? 120 : 112),
+    densityField: pick(0, support ? 6 : 22),
+    distortion: support ? pick(0, 9) : pick(10, 35),
+    clusters: pick(10, support ? 35 : 78),
+    jitter: pick(0, support ? 6 : 20),
+    scale: pick(0, support ? 7 : 20),
+    rotation: pick(0, support ? 4 : 16),
+    variation: pick(5, support ? 20 : 48),
+    shift: pick(0, support ? 0 : 9),
+    fragmentation: pick(0, support ? 0 : roof ? 5 : 2),
+  });
+}
+if (typeof module !== "undefined" && module.exports) module.exports.randomizeMaterial = randomizeMaterial;
+</script>
+<script>
+"use strict";
+
+const uint32Range = 0x100000000;
+
+function hash32(value) {
+  value = Math.imul(value ^ (value >>> 16), 0x7feb352d);
+  value = Math.imul(value ^ (value >>> 15), 0x846ca68b);
+  return (value ^ (value >>> 16)) >>> 0;
+}
+
+function faceKey(id) {
+  // Числовые ключи граней куба сохраняют рисунок LAB-003.
+  if (typeof id === "number") return id + 1;
+  let key = 0;
+  for (const character of id) key = Math.imul(key, 31) + character.charCodeAt(0) | 0;
+  return key;
+}
+
+function gridKey(faceSeed, column, row) {
+  return faceSeed ^ Math.imul(column, 0x85ebca77) ^ Math.imul(row, 0xc2b2ae3d);
+}
+
+function sampleSigned(key, salt) {
+  return hash32(key ^ salt) / uint32Range * 2 - 1;
+}
+
+// Smooth interpolation between seeded control points, including negative cells.
+function surfaceNoise(seed, x, y) {
+  const i = Math.floor(x), j = Math.floor(y);
+  const u = x - i, v = y - j;
+  const a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+  const top = sampleSigned(gridKey(seed, i, j), 0) * (1 - a)
+    + sampleSigned(gridKey(seed, i + 1, j), 0) * a;
+  const bottom = sampleSigned(gridKey(seed, i, j + 1), 0) * (1 - a)
+    + sampleSigned(gridKey(seed, i + 1, j + 1), 0) * a;
+  return top * (1 - b) + bottom * b;
+}
+
+function prepareGlyphs(objectId, id, seed, material) {
+  const faceSeed = seed ^ Math.imul(faceKey(id), 0x9e3779b1);
+  // Новые эффекты включают ключ объекта. Символы и плотность используют ключи LAB-003.
+  const effectSeed = hash32(faceSeed ^ hash32(faceKey(objectId)));
+  const palette = material.clusters > 0 ? [...new Set(material.glyphs)] : null;
+  return { ...material, palette, faceSeed, effectSeed, densityLimit: material.density * uint32Range };
+}
+
+const grayColors = Array.from({ length: 256 }, (_, value) => {
+  const hex = value.toString(16).padStart(2, "0");
+  return `#${hex.repeat(3)}`;
+});
+
+function glyphColor(gray, gain) {
+  // Светлые тона при усилении плавно приближаются к белому.
+  const value = gain > 1 ? gray * gain / (1 + (gain - 1) * gray / 255) : gray * gain;
+  return grayColors[Math.round(value)];
+}
+
+function computeGlyph(style, column, row) {
+  const key = gridKey(style.faceSeed, column, row);
+  let limit = style.densityLimit;
+  if (style.densityField > 0) {
+    // At full density, dense patches stay filled and thin patches lose glyphs.
+    const field = surfaceNoise(style.effectSeed ^ 0x3728ffa3, column / 6, row / 4);
+    const thinning = Math.max(0, Math.min(1, 0.38 + field));
+    limit *= 1 - thinning * style.densityField / 100;
+  }
+  if (hash32(key ^ 0xa5a5a5a5) >= limit) return null;
+
+  if (style.fragmentation > 0) {
+    // Четыре столбца и три строки используют общий порог. Блоки соседних полос сдвинуты.
+    const band = Math.floor(row / 3);
+    const block = Math.floor((column + (band & 1) * 2) / 4);
+    const blockKey = gridKey(style.effectSeed, block, band);
+    if (hash32(blockKey ^ 0x76ba166b) < style.fragmentation / 100 * uint32Range) return null;
+  }
+
+  const effectKey = gridKey(style.effectSeed, column, row);
+  let dx = 0;
+  let dy = 0;
+  if (style.jitter > 0) {
+    dx = sampleSigned(effectKey, 0xf1378a29) * style.jitter * 0.0028;
+    dy = sampleSigned(effectKey, 0xed29a447) * style.jitter * 0.0028;
+  }
+  if (style.distortion > 0) {
+    // Offsets in cell units. Neighbors move together without changing visibility.
+    const strength = style.distortion / 100;
+    dx += 0.95 * strength * surfaceNoise(style.effectSeed ^ 0x7d1d982f, column / 6, row / 4);
+    dy += 0.65 * strength * surfaceNoise(style.effectSeed ^ 0x20c67951, column / 6, row / 4);
+  }
+  if (style.shift > 0) {
+    const stripKey = gridKey(style.effectSeed, 0, Math.floor(row / 2));
+    const offset = sampleSigned(stripKey, 0x1b7af61d);
+    dx += Math.sign(offset) * (0.45 + 0.9 * Math.abs(offset)) * style.shift / 100;
+  }
+
+  const gain = style.brightness / 100 * (1 + (style.variation > 0
+    ? sampleSigned(effectKey, 0x349e324a) * style.variation * 0.003
+    : 0));
+  let text = style.glyphs[hash32(key) % style.glyphs.length];
+  if (style.clusters > 0 && hash32(effectKey ^ 0xd951bb23) / uint32Range < style.clusters / 100) {
+    // Each patch favors one symbol from the active material's own alphabet.
+    const field = surfaceNoise(style.effectSeed ^ 0xf3cb7c35, column / 5, row / 4);
+    const t = Math.max(0, Math.min(1, 0.5 + field * 0.75));
+    text = style.palette[Math.min(style.palette.length - 1, Math.floor(t * style.palette.length))];
+  }
+  return {
+    text,
+    color: gain === 1 ? style.color : glyphColor(style.gray, gain),
+    dx,
+    dy,
+    scale: style.scale > 0 ? 1 + sampleSigned(effectKey, 0xad76b13c) * style.scale * 0.0032 : 1,
+    rotation: style.rotation > 0 ? sampleSigned(effectKey, 0x5ba91853) * style.rotation * Math.PI * 22 / 18000 : 0,
+  };
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { prepareGlyphs, computeGlyph };
+}
+</script>
+<script>
+"use strict";
+
+// Only the current glyph is changed. Material settings stay editable during playback.
+const motion = { mode: "instability", time: 0, speed: 1, playing: false };
+function animateGlyph(g, style, col, row, x, y) {
+  const { mode, time: t } = motion;
+  if (!t || mode === "off") return g;
+  const mix = mode === "instability";
+  const key = gridKey(style.effectSeed, col, row);
+  const phase = hash32(key) / uint32Range;
+  const ramp = Math.min(1, t * 5);
+  const weight = style.part === "foundation" || style.part === "frame" ? 0.23 : 1;
+  let gain = 1;
+  function change(tick) {
+    g.text = style.glyphs[hash32(key ^ Math.imul(tick, 0x9e3779b1)) % style.glyphs.length];
+  }
+
+  // Each cell has its own update frequency and persistence.
+  if (mode === "noise" || mix) {
+    const clock = t * (mix ? 1.15 : 1.5) * (0.25 + phase) + phase;
+    const tick = Math.floor(clock);
+    if (tick && (!mix || phase < 0.27 * weight)) {
+      change(tick);
+      gain += (mix ? 0.85 : 0.68) * sampleSigned(key, tick) * (1 - (clock - tick));
+      if (!mix) g.dy += 0.18 * sampleSigned(key, tick + 9);
+    }
+  }
+
+  // Slow, staggered signal losses. Positions and sizes stay fixed.
+  if (mode === "signal" || mix) {
+    const patch = gridKey(style.effectSeed, Math.floor(col / 4), Math.floor(row / 2));
+    const clock = t * 0.32 + hash32(patch) / uint32Range;
+    const step = Math.floor(clock);
+    const envelope = Math.sin(Math.PI * (clock - step)) ** 4;
+    const drift = sampleSigned(patch, step + 83) * envelope * weight;
+    gain += (mix ? 0.36 : 0.74) * drift;
+    if (phase < Math.abs(drift) * (mix ? 0.15 : 0.46)) {
+      change(step + 9);
+      if (drift < -0.5) gain *= 0.28;
+    }
+  }
+
+  // Scene coordinates keep the pulse continuous as it crosses face boundaries.
+  if (mode === "flow" || mix) {
+    const front = (t / (mix ? 5.7 : 2.85)) % 1 * 1.65 - 0.22;
+    const distance = y - front + 0.055 * Math.sin(9*x + t) + 0.09*x;
+    const pulse = Math.exp(-Math.pow(distance / 0.063, 2)) * (mix ? 0.8 : 1);
+    gain += 2.6 * pulse - 0.62 * Math.exp(-Math.pow((distance + 0.11) / 0.085, 2));
+    if (!mix) g.dy += 0.52 * pulse;
+    if (pulse > 0.22 + 0.28 * phase) change(Math.floor(t * 8));
+  }
+
+  if (mode === "glitch" || mix) {
+    const interval = mix ? 2.85 : 1.32;
+    const event = Math.floor(t / interval);
+    const seed = hash32(settings.seed ^ Math.imul(event + 1, 0x85ebca77));
+    const age = t - event * interval - 0.1 - (interval - 0.5) * seed / uint32Range;
+    if (age >= 0 && age < 0.29) {
+      const cx = 0.24 * sampleSigned(seed, 17);
+      const cy = 0.52 + 0.19 * sampleSigned(seed, 13);
+      const width = 0.066 + 0.038 * sampleSigned(seed, 33);
+      if (Math.abs(x - cx) < width && Math.abs(y - cy) < 0.024) {
+        const strength = weight * Math.sin(Math.PI * age / 0.29);
+        const direction = (seed & 1) ? 1 : -1;
+        if (seed % 3 !== 0) g.dx += direction * strength * (age < 0.17 ? 0.72 : -0.24);
+        gain += strength * (phase < 0.32 ? -0.76 : 1.85);
+        change(seed + Math.floor(age * 14));
+      }
+    }
+  }
+  if (gain !== 1) g.color = glyphColor(parseInt(g.color.slice(1,3),16), Math.max(0, 1 + ramp * (gain - 1)));
+  return g;
+}
+</script>
+<script>
+"use strict";
+
+const DEFAULTS = {
+  object: "House_01",
+  mode: "surface",
+  resolution: 100,
+  density: 100,
+  characterSet: "mixed",
+  seed: 1,
+};
+
+const settings = { ...DEFAULTS };
+const fontSize = 13;
+const referenceHeight = 500;
+const sceneFill = 0.84;
+const surfaceGlyphFill = 0.88;
+const partsState = createMaterialState(objects);
+let selectedPart = null;
+
+function glyphStyle(objectId, face) {
+  const material = resolveMaterial(face, partsState[objectId][face.part], settings.characterSet, settings.density);
+  const style = prepareGlyphs(objectId, face.id, settings.seed, material);
+  style.part = face.part;
+  return style;
+}
+
+function drawCell(style, column, row, x, y, columnStep, rowStep, baselineOffset, worldX, worldY) {
+  let glyph = computeGlyph(style, column, row);
+  if (glyph && motion.time) {
+    const scene = scenes[settings.object];
+    const height = scene.bounds.bottom - scene.bounds.top;
+    glyph = animateGlyph(glyph, style, column, row, (worldX - scene.centerX) / height,
+      (worldY - scene.bounds.top) / height);
+  }
+  if (!glyph) return 0;
+
+  const centerX = x + glyph.dx * columnStep;
+  const centerY = y + glyph.dy * rowStep;
+  context.fillStyle = glyph.color;
+  if (glyph.rotation === 0 && glyph.scale === 1) {
+    context.fillText(glyph.text, centerX, centerY + baselineOffset);
+  } else {
+    context.save();
+    context.translate(centerX, centerY);
+    context.rotate(glyph.rotation);
+    context.scale(glyph.scale, glyph.scale);
+    context.fillText(glyph.text, 0, baselineOffset);
+    context.restore();
+  }
+  return 1;
+}
+
+function measureGrid(context) {
+  const metrics = context.measureText("M");
+  const glyphs = new Set(
+    Object.values(baseMaterials).map(material => material.glyphs).join("")
+    + Object.values(characterSets).join(""),
+  );
+  const glyphMetrics = [...glyphs].map(glyph => context.measureText(glyph));
+
+  const halfCellWidth = Math.max(metrics.width / 2, ...glyphMetrics.flatMap(
+    glyph => [glyph.actualBoundingBoxLeft, glyph.actualBoundingBoxRight],
+  ));
+  const ascent = Math.max(...glyphMetrics.map(glyph => glyph.actualBoundingBoxAscent));
+  const descent = Math.max(...glyphMetrics.map(glyph => glyph.actualBoundingBoxDescent));
+
+  return {
+    cellWidth: Math.ceil(2 * halfCellWidth),
+    cellHeight: Math.ceil(Math.max(fontSize * 1.15, ascent + descent)),
+    baselineOffset: (ascent - descent) / 2,
+  };
+}
+
+// Renderer — отрисовка
+const canvas = document.querySelector("canvas");
+const context = canvas.getContext("2d");
+const scenes = Object.fromEntries(objects.map(object => {
+  const scene = prepareObject(object);
+  return [scene.id, scene];
+}));
+
+function clipToFace(face, scale) {
+  context.beginPath();
+  for (const region of face.regions) {
+    const [[x, y], ...vertices] = region;
+    context.moveTo(x * scale, y * scale);
+    for (const [px, py] of vertices) context.lineTo(px * scale, py * scale);
+    context.closePath();
+  }
+  context.clip();
+}
+
+function renderScreenGrid({ id, bounds, surfaces }, scale, { cellWidth, cellHeight, baselineOffset }) {
+  const cellsByFace = new Map();
+  let potential = 0;
+  let drawn = 0;
+
+  // Сетка привязана к центру координат сцены, на ячейку приходится один символ.
+  for (let row = Math.ceil(bounds.top * scale / cellHeight); row <= Math.floor(bounds.bottom * scale / cellHeight); row++) {
+    const y = row * cellHeight;
+    for (let column = Math.ceil(bounds.left * scale / cellWidth); column <= Math.floor(bounds.right * scale / cellWidth); column++) {
+      const x = column * cellWidth;
+      const face = nearestFace(surfaces, x / scale, y / scale);
+      if (!face) continue;
+      if (!cellsByFace.has(face)) cellsByFace.set(face, []);
+      cellsByFace.get(face).push([column, row, x, y]);
+      potential++;
+    }
+  }
+
+  for (const [face, cells] of cellsByFace) {
+    const style = glyphStyle(id, face);
+    context.save();
+    clipToFace(face, scale);
+    for (const [column, row, x, y] of cells) {
+      drawn += drawCell(style, column, row, x, y, cellWidth, cellHeight, baselineOffset, x / scale, y / scale);
+    }
+    context.restore();
+  }
+  return { potential, drawn };
+}
+
+function renderSurfaceGrid({ id, surfaces }, scale, { cellWidth, cellHeight, baselineOffset }) {
+  let potential = 0;
+  let drawn = 0;
+
+  for (const face of surfaces) {
+    const style = glyphStyle(id, face);
+    const [x, y] = face.grid.origin.map(value => value * scale);
+    const [ux, uy] = face.grid.along.map(value => value * scale);
+    const [vx, vy] = face.grid.down.map(value => value * scale);
+    // Площадь сохраняет сопоставимую плотность сеток, отношение длин — пропорции прямоугольных граней.
+    const area = Math.abs(ux * vy - uy * vx);
+    const aspect = Math.hypot(ux, uy) / Math.hypot(vx, vy);
+    const columns = Math.max(1, Math.round(Math.sqrt(area * aspect) / cellWidth));
+    const rows = Math.max(1, Math.round(Math.sqrt(area / aspect) / cellHeight));
+    const columnStep = cellWidth / surfaceGlyphFill;
+    const rowStep = cellHeight / surfaceGlyphFill;
+    const localWidth = columns * columnStep;
+    const localHeight = rows * rowStep;
+
+    context.save();
+    clipToFace(face, scale);
+    context.transform(ux / localWidth, uy / localWidth, vx / localHeight, vy / localHeight, x, y);
+    for (let row = 0; row < rows; row++) {
+      const v = (row + 0.5) / rows;
+      for (let column = 0; column < columns; column++) {
+        const u = (column + 0.5) / columns;
+        const centerX = (x + u * ux + v * vx) / scale;
+        const centerY = (y + u * uy + v * vy) / scale;
+        if (nearestFace(surfaces, centerX, centerY) !== face) continue;
+        potential++;
+        drawn += drawCell(style, column, row, (column + 0.5) * columnStep, (row + 0.5) * rowStep,
+          columnStep, rowStep, baselineOffset, centerX, centerY);
+      }
+    }
+    context.restore();
+  }
+  return { potential, drawn };
+}
+
+const renderers = { screen: renderScreenGrid, surface: renderSurfaceGrid };
+
+function render() {
+  const start = performance.now();
+  const { width, height } = canvas.getBoundingClientRect();
+  if (width === 0 || height === 0) return;
+
+  const pixelRatio = window.devicePixelRatio || 1;
+  const pixelWidth = Math.max(1, Math.round(width * pixelRatio));
+  const pixelHeight = Math.max(1, Math.round(height * pixelRatio));
+  if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+  if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+  context.resetTransform();
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
+  context.translate(width / 2, height / 2);
+
+  const scene = scenes[settings.object];
+  const sceneWidth = scene.bounds.right - scene.bounds.left;
+  const sceneHeight = scene.bounds.bottom - scene.bounds.top;
+  const planeScale = referenceHeight / sceneHeight;
+  const fit = Math.min(1, width * sceneFill / (sceneWidth * planeScale), height * sceneFill / referenceHeight);
+  const resolution = settings.resolution / 100;
+  const scale = planeScale * resolution;
+  context.scale(fit / resolution, fit / resolution);
+  context.translate(-scene.centerX * scale, -scene.centerY * scale);
+  context.font = `${fontSize}px ${getComputedStyle(canvas).fontFamily}`;
+  context.textAlign = "center";
+  context.textBaseline = "alphabetic";
+
+  const metrics = measureGrid(context);
+  const { potential, drawn } = renderers[settings.mode](scene, scale, metrics);
+  const elapsed = performance.now() - start;
+  stats.mode.textContent = controls.mode.selectedOptions[0].textContent;
+  stats.cells.textContent = potential;
+  stats.glyphs.textContent = drawn;
+  stats.time.textContent = `${elapsed.toFixed(2)} ms`;
+}
+
+// Controls — управление
+const controls = {
+  object: document.getElementById("object"),
+  mode: document.getElementById("rendering-mode"),
+  resolution: document.getElementById("resolution"),
+  density: document.getElementById("density"),
+  characterSet: document.getElementById("character-set"),
+  seed: document.getElementById("seed"),
+};
+const stats = {
+  mode: document.getElementById("stat-mode"),
+  cells: document.getElementById("stat-cells"),
+  glyphs: document.getElementById("stat-glyphs"),
+  time: document.getElementById("stat-time"),
+};
+const sliderValues = {
+  resolution: document.getElementById("resolution-value"),
+  density: document.getElementById("density-value"),
+};
+
+const partLabels = {
+  roof: "Roof", walls: "Walls", frame: "Frame", foundation: "Foundation",
+  door: "Door", windows: "Windows", chimney: "Chimney",
+  top: "Top", left: "Left", right: "Right", bottom: "Bottom", west: "West", back: "Back",
+};
+const partsList = document.getElementById("parts");
+const localSet = document.getElementById("material-character-set");
+const materialTarget = document.getElementById("material-target");
+const materialSliders = {};
+
+function currentMaterials() {
+  return selectedMaterials(partsState, settings.object, selectedPart);
+}
+
+function syncMaterialControls() {
+  const materials = currentMaterials();
+  materialTarget.textContent = selectedPart === null ? "All Parts" : partLabels[selectedPart];
+  localSet.value = commonMaterialValue(materials, "characterSet") ?? "";
+  for (const [field, { input, output }] of Object.entries(materialSliders)) {
+    const value = commonMaterialValue(materials, field);
+    const mixed = value === null;
+    const values = materials.map(m => m[field]);
+    input.value = mixed ? Math.round(values.reduce((a,b) => a+b, 0) / values.length) : value;
+    input.toggleAttribute("data-mixed", mixed);
+    output.value = mixed ? `${Math.min(...values)}–${Math.max(...values)}%` : `${value}%`;
+    input.setAttribute("aria-valuetext", output.value);
+  }
+  for (const button of presetsList.children) {
+    const matches = Object.entries(effectPresets[button.textContent])
+      .every(([field, value]) => commonMaterialValue(materials, field) === value);
+    button.setAttribute("aria-pressed", String(matches));
+  }
+}
+
+function syncParts() {
+  const list = [[null, "All Parts"], ...Object.keys(partsState[settings.object]).map(part => [part, partLabels[part]])];
+  const buttons = list.map(([part, label]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.setAttribute("aria-pressed", String(part === selectedPart));
+    button.onclick = () => {
+      selectedPart = part;
+      partsList.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
+      button.setAttribute("aria-pressed", "true");
+      syncMaterialControls();
+    };
+    return button;
+  });
+  partsList.replaceChildren(...buttons);
+}
+
+const sliderTemplate = document.getElementById("material-slider");
+const slidersContainer = document.getElementById("material-fields");
+for (const [field, { label, max }] of Object.entries(materialFields)) {
+  const slider = sliderTemplate.content.firstElementChild.cloneNode(true);
+  const input = slider.querySelector("input");
+  const output = slider.querySelector("output");
+  input.id = `material-${field}`;
+  input.max = max;
+  output.htmlFor.value = input.id;
+  const caption = slider.querySelector("label");
+  caption.htmlFor = input.id;
+  caption.textContent = label;
+  materialSliders[field] = { input, output };
+  const update = () => {
+    setMaterialValue(currentMaterials(), field, input.valueAsNumber);
+    syncMaterialControls();
+    render();
+  };
+  input.addEventListener("input", update);
+  // A click at the thumb's starting position also resolves a mixed range.
+  input.addEventListener("pointerup", () => {
+    if (input.hasAttribute("data-mixed")) update();
+  });
+  slidersContainer.append(slider);
+}
+
+const presetsList = document.getElementById("presets");
+for (const preset of Object.keys(effectPresets)) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = preset;
+  button.onclick = () => {
+    applyEffectPreset(currentMaterials(), preset);
+    syncMaterialControls();
+    render();
+  };
+  presetsList.append(button);
+}
+
+localSet.addEventListener("change", () => {
+  setMaterialValue(currentMaterials(), "characterSet", localSet.value);
+  syncMaterialControls();
+  render();
+});
+document.getElementById("random-material").onclick = () => {
+  for (const [part, material] of Object.entries(partsState[settings.object])) {
+    if (selectedPart === null || selectedPart === part) randomizeMaterial(part, material);
+  }
+  syncMaterialControls();
+  render();
+};
+document.getElementById("reset-material").addEventListener("click", () => {
+  resetMaterials(currentMaterials());
+  syncMaterialControls();
+  render();
+});
+
+function syncControls() {
+  canvas.setAttribute("aria-label", `Isometric ASCII rendering of ${settings.object}`);
+  for (const [name, control] of Object.entries(controls)) {
+    control.value = settings[name];
+  }
+  for (const [name, output] of Object.entries(sliderValues)) {
+    output.value = `${settings[name]}%`;
+  }
+  controls.seed.removeAttribute("aria-invalid");
+}
+
+for (const name of ["object", "mode", "characterSet"]) {
+  controls[name].addEventListener("change", () => {
+    settings[name] = controls[name].value;
+    if (name === "object") {
+      selectedPart = null;
+      syncControls();
+      syncParts();
+      syncMaterialControls();
+    }
+    render();
+  });
+}
+for (const [name, output] of Object.entries(sliderValues)) {
+  controls[name].addEventListener("input", () => {
+    settings[name] = controls[name].valueAsNumber;
+    output.value = `${settings[name]}%`;
+    render();
+  });
+}
+
+controls.seed.addEventListener("input", () => {
+  if (!controls.seed.validity.valid) {
+    controls.seed.setAttribute("aria-invalid", "true");
+    return;
+  }
+  controls.seed.removeAttribute("aria-invalid");
+  settings.seed = controls.seed.valueAsNumber;
+  render();
+});
+controls.seed.addEventListener("blur", () => {
+  controls.seed.value = settings.seed;
+  controls.seed.removeAttribute("aria-invalid");
+});
+document.getElementById("random").addEventListener("click", () => {
+  const [seed] = crypto.getRandomValues(new Uint32Array(1));
+  settings.seed = seed === settings.seed ? (seed + 1) >>> 0 : seed;
+  syncControls();
+  render();
+});
+document.getElementById("reset").addEventListener("click", () => {
+  setPlaying(false);
+  motion.time = 0;
+  animation.value = motion.mode = "instability";
+  speed.value = "1";
+  motion.speed = 1;
+  play.disabled = speed.disabled = false;
+  Object.assign(settings, DEFAULTS);
+  for (const object of objects) resetMaterials(selectedMaterials(partsState, object.id, null));
+  selectedPart = null;
+  syncControls();
+  syncParts();
+  syncMaterialControls();
+  render();
+});
+
+syncControls();
+syncParts();
+syncMaterialControls();
+new ResizeObserver(render).observe(canvas);
+
+const play = document.getElementById("play");
+const animation = document.getElementById("animation");
+const speed = document.getElementById("speed");
+let pendingFrame, lastFrame = null;
+
+function tick(now) {
+  if (lastFrame === null) lastFrame = now;
+  const elapsed = now - lastFrame;
+  if (elapsed >= 1000 / 30 - 1) {
+    motion.time += Math.min(elapsed, 150) * 0.001 * motion.speed;
+    lastFrame = now;
+    render();
+  }
+  pendingFrame = requestAnimationFrame(tick);
+}
+function setPlaying(value) {
+  cancelAnimationFrame(pendingFrame);
+  motion.playing = value;
+  lastFrame = null;
+  play.textContent = value ? "Ⅱ Pause" : "▶ Play";
+  if (value && !document.hidden) pendingFrame = requestAnimationFrame(tick);
+}
+play.onclick = () => setPlaying(!motion.playing);
+animation.onchange = () => {
+  motion.mode = animation.value;
+  motion.time = 0;
+  play.disabled = speed.disabled = motion.mode === "off";
+  setPlaying(!play.disabled);
+  render();
+};
+speed.onchange = () => { motion.speed = Number(speed.value); };
+document.addEventListener("visibilitychange", () => setPlaying(motion.playing));
+</script>
+</body>
+</html>
