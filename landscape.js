@@ -1,6 +1,6 @@
 "use strict";
-// One address, one printable character. No image, texture or colour below it.
-const W=288,H=90,C=W/2,cell=0.66,TAU=Math.PI*2;
+// World units are glyph cells. Cells store visible surfaces, terrain stores gameplay.
+const W=504,H=156,C=W/2,cell=.64,TAU=Math.PI*2;
 const {floor,round,abs,min,max,cos,sin,exp,pow,sqrt,hypot}=Math;
 const clamp=(a,b=0,c=1)=>max(b,min(c,a));
 const mix=(a,b,u)=>a+(b-a)*u;
@@ -18,317 +18,319 @@ function layer(w,h){
 const districts=['CITADEL','TWIN SPIRES','VIADUCT','SKY REEF'];
 const code='10=~+%#[]/<>?{}*';
 const indexOfSeed=seed=>(seed+1)%4;
-function world(seed,red){
-  const type=indexOfSeed(seed);
-  const r=randomStream(seed),int=(a,b)=>floor(r(a,b+1));
-  const pick=str=>str[floor(r()*str.length)];
-  const cells=new Array(W*H).fill(null);
-  const params=randomStream(seed*8147);
-  const mirror=seed===7319?1:params()<.5?-1:1;
-  const focus=C+mirror*[10,0,-13,15][type];
-  const hero=C-13*mirror,foot=73;
-  const moonX=C+mirror*[-32,0,29,-27][type]+round(params(-6,6));
-  const moonY=[24,27,22,23][type],radius=[15,18,11,13][type];
-  const az=moonX>C?1:-1;
-  // Last surface wins, including apertures. Blank cells occlude distant surfaces.
-  function put(x,y,ch,v,mode='',ink=0){
+const BLOCK=0, WATER=1, MEADOW=2, TRAIL=3, BRIDGE=4;
+const lake=93,gateY=89,foot=126;
+function geography(seed){
+  const type=indexOfSeed(seed),r=randomStream(seed*8147);
+  const sign=seed===7319?1:r()<.5?-1:1;
+  const focus=C+round(([11,0,-29,22][type]+r(-5,5))*sign);
+  const hero=C-34*sign;
+  const phase=r(0,6),bend=r(18,30);
+  const moonX=focus+round(sign*[-21,0,66,-61][type]+r(-6,6));
+  const moonY=[42,44,35,37][type],radius=[31,33,23,26][type];
+  const shore=[],route=[],width=[],terrain=new Uint8Array(W*H);
+  for(let x=0;x<W;x++){
+    const u=x-C;
+    shore[x]=round(125-min(24,pow(abs(u)/14,1.14))+sin(u*.039+phase)*2.1+sin(u*.109+phase)*.7);
+  }
+  for(let y=gateY;y<H;y++){
+    const k=clamp((y-gateY)/(foot-gateY));
+    route[y]=round(mix(focus,hero,k)-sign*bend*sin(k*Math.PI)+sign*max(0,y-foot)*.93);
+    width[y]=round(3+8*k**2+max(0,y-foot)*.72);
+    for(let x=0;x<W;x++){
+      const road=abs(x-route[y])<=width[y];
+      terrain[y*W+x]=y>=shore[x]?(road?TRAIL:MEADOW):road?BRIDGE:y>=lake?WATER:BLOCK;
+    }
+  }
+  return {seed,type,sign,focus,hero,moonX,moonY,radius,shore,route,width,terrain};
+}
+function world(map,red){
+  const {seed,type,sign,focus,hero,moonX,moonY,radius,shore,route,width,terrain}=map;
+  let r=randomStream(seed);
+  const int=(a,b)=>floor(r(a,b+1)),pick=str=>str[floor(r()*str.length)];
+  const cells=new Array(W*H).fill(null),glows=[];
+  function put(x,y,ch,v,ink='stone',mode=''){
     x=round(x);y=round(y);
     if(x<0||x>=W||y<0||y>=H)return;
     const i=y*W+x;
-    cells[i]=(!ch||ch===' ')?null:{x,y,ch,v:clamp(round(v),1,15),mode,ink,
-      phase:((i*2654435761+seed*9781)>>>0)/4294967296*TAU};
+    cells[i]=(!ch||ch===' ')?null:{x,y,ch,v:clamp(round(v),1,15),ink,mode,
+      a:((i*2654435761+seed*9781)>>>0)/4294967296*TAU};
   }
-  function line(a,b,c,d,ch,v,mode='',ink=0){
-    const steps=max(abs(round(a-c)),abs(round(b-d)),1);
-    for(let i=0;i<=steps;i++)put(mix(a,c,i/steps),mix(b,d,i/steps),ch,v,mode,ink);
-  }
-  for(let i=0;i<630;i++){
-    const x=int(0,W-1),y=int(0,51);
-    put(x,y,pick('.......:.*+'),int(6,14),'star');
-  }
-  for(let j=0;j<20;j++){
-    const x=int(0,W),y=int(5,42),length=int(16,54);
-    for(let k=0;k<length;k++){
-      if(r()<.7)put(x+k,y,pick('.:~_-'),int(3,6),'wind');
-      if(r()<.36)put(x+k,y-1,pick('.-_'),int(2,5),'wind');
+  function light(x,y,size,strength,ink='gold'){glows.push({x,y,size,strength,ink})}
+  // Moonlit air: changing glyph density in bands, atmospheric perspective.
+  for(let y=0;y<lake;y++)for(let x=0;x<W;x++){
+    const d=hypot((x-moonX)*cell,y-moonY);
+    const streak=sin(.043*x+y*.24)+.75*sin(x*.016-y*.61)+.4*sin(y*1.1+x*.025);
+    const back=exp(-max(0,d-radius)/23);
+    let v=back*8+streak*1.6+y*.04+r(-1,1);
+    if(r()<.022&&d>radius){
+      put(x,y,pick('.......:.*+'),int(8,15),'ice','star');
+    }else if(v>1.3){
+      put(x,y,pick(v>7?'.:~-=+':v>4?'..:-~ ':'.  .- '),v,'air');
+    }
+    const a=Math.atan2(y-moonY,(x-moonX)*cell);
+    if(abs(d-radius-4)<.33&&sin(7*a)>.23)put(x,y,r()<.1?'+':'.',11,'ice');
+    if(d>radius)continue;
+    const n=sin(x*.14+y*.29)+sin(y*.42-x*.09)+sin(x*.37+y*.17)+r(-1,1);
+    const edge=d>radius-1.25;
+    if(red){
+      put(x,y,edge?pick('#@+*'):pick('   :.'),edge?15:3,edge?'gold':'violet');
+    }else{
+      const k=clamp(12.8+n-(x-moonX)*.037,7,15);
+      put(x,y,edge?'@':pick(k>13?'@#%MW':k>11?'80O@&%':'=:o+*%'),edge?15:k,'ice');
     }
   }
-  // Lettered moon with a chipped edge, an orbit and a hollow eclipse.
-  for(let j=-radius-5;j<=radius+5;j++){
-    for(let i=-40;i<=40;i++){
-      const d=hypot(i*cell,j);
-      let a=Math.atan2(j,i*cell);
-      const n=sin(i*.28+j*.46)+sin(j*.8-i*.11)+sin(i*.67+j*.29);
-      if(d<radius+.16){
-        const edge=d>radius-1.08;
-        let v=edge?15:clamp(11-i*.125+2*n+r(-2,2),4,15);
-        const symbol=v>12?pick('@#W%'):v>8?pick('80Oa*%'):pick(':-=+o');
-        put(moonX+i,moonY+j,red&&!edge?(r()<.86?' ':'.'):symbol,red&&!edge?4:v,'moon',red?1:0);
-      }else if(abs(d-radius-3)<.36&&sin(a*5)>.02){
-        put(moonX+i,moonY+j,r()<.83?'.':'+',int(9,14),'star',red?1:0);
-      }
-    }
-  }
-  function pine(x,y,h,v){
+  function pine(x,y,h,v,snow=false){
     for(let j=0;j<h;j++){
-      const w=floor(j*.32*(j%3===0?.73:1));
-      for(let i=-w;i<=w;i++){
-        const s=i===0?'|':abs(i)===w?(i<0?'/':'\\'):pick('/\\v:; ');
-        put(x+i,y-h+j,s,v+(i*az>0?3:0)+int(-2,1),'wind');
+      const w=floor(j*.29*(.7+.3*((j%5)/4)));
+      for(let u=-w;u<=w;u++){
+        const rim=abs(u)===w,lit=(moonX-x)*u>0;
+        const s=u===0?'|':rim?(u<0?'/':'\\'):pick('/\\v:;i ');
+        put(x+u,y-h+j,s,v+(lit&&rim?(snow?5:3):0)+r(-1,1)-j/h*1.6,snow?'pine':'rock');
       }
     }
-    put(x,y,'|',v);put(x,y-h,'^',v+3);
+    put(x,y,'|',v,'rock');put(x,y-h,'^',v+3,'air');
   }
-  // Folded crags. Width, frequency and contour depend on the valley.
-  for(let band=0;band<2;band++){
-    const phase=r(0,10),period=r(9,24),fall=band?11:0;
+  for(let band=0;band<3;band++){
+    const phase=r(0,10),period=r(18,41);
     for(let x=0;x<W;x++){
-      const u=x-C;
-      const amp=clamp((abs(u)-9)/73);
-      const ridge=abs(sin(x/period+phase))*14+sin(x*.39+phase)*3+sin(x*.81);
-      const y0=round(49+fall-amp*(14+ridge+type*2)+r(-1,1));
-      for(let y=y0;y<=59;y++){
-        const lit=sin(x/period*2+phase*2)*az;
-        const v=clamp(8-band*2+lit*2.4-(y-y0)*.23+r(-1,1),2,11);
-        let ch=y===y0?pick('^/\\'):r()>.55?pick(' .:-/\\'):' ';
-        put(x,y,ch,v,'peak',4);
+      const amp=clamp((abs(x-C)-30)/166);
+      const ridge=abs(sin(x/period+phase))*23+sin(x*.17+phase)*4+sin(x*.51);
+      const y0=round(76+band*14-amp*(29+ridge+type*2)+r(-.8,.8));
+      const lit=sin(x/period*2+phase*2)*(x<moonX?1:-1);
+      for(let y=y0;y<lake;y++){
+        const v=clamp(10-band*2.7+lit*2.7-(y-y0)*.17+r(-1,1),2,14);
+        const ch=y===y0?pick('^/\\'):pick(lit>.2?'/%:|#;+=./':' .:/\\;  ');
+        put(x,y,ch,v,band===0?'mist':band===1?'air':'rock');
       }
-      if(band&&amp>.35&&r()<.16)pine(x,y0+2,int(3,9),3);
+      if(band&&amp>.28&&r()<.19)pine(x,y0+2,int(5,14),7-band*1.5);
     }
   }
   function rock(x,y,w,h){
     for(let u=-w;u<=w;u++){
       const b=1-abs(u/w);
-      const base=round(y+2*b),length=round(h*(.08+.81*b)*r(.55,1.14));
-      const v=int(5,11)+(u*az>0?1:0);
+      const base=round(y+3*b),length=round(h*(.16+.78*b)*r(.74,1.14));
+      const v=int(3,8)+sin(u*.6)*2;
       for(let j=0;j<=length;j++){
-        const ch=j===0?pick('=+#_'):pick('!|:l71/\\.: ');
-        put(x+u,base+j,ch,v+int(-2,2)-j*.36,'rock');
+        put(x+u,base+j,j===0?pick('=+#_'):pick('!|:l71/\\.: '),v+r(-1,1)-j*.22,'rock');
       }
-      if(red||type===3||r()<.19){
-        for(let j=length+1;j<length+int(4,17);j++){
-          if(r()<.43)put(x+u,base+j,pick('01|:.'),int(2,7),'fall',red?1:0);
-        }
+      if((red||type===3)&&r()<.45){
+        const tail=int(3,18);
+        for(let j=1;j<tail;j++)if(r()<.65)put(x+u,base+length+j,'1',9-j*.42,'aqua','fall');
       }
     }
   }
-  // The roof, lit masonry, shaded masonry, lintels and glass each have
-  // a distinct alphabet. Two sloping edges meet at the nearest corner.
-  function tower(x,y,w,h,roof,flag=false,glow=1){
-    const tip=y-h,corner=round(w*.2),bend=floor(w*.31);
-    const shift=red?int(-2,2):0;
+  // Polygonal towers. Facets are shaded independently, with masonry courses,
+  // staggered mortar, recessed windows, eaves, edge light and tiled spires.
+  function tower(x,y,w,h,roof,flag=false,depth=1){
+    const tip=y-h,corner=round(w*.31),bend=round(w*.27),dir=x>moonX?-1:1;
+    const pitch=w>=8?5:3,storey=w>=8?9:7;
     for(let u=-w;u<=w;u++){
       const dep=round(bend*abs(u-corner)/(w+corner));
-      const light=u<corner?az<0:az>0;
-      const edge=abs(u)===w||u===corner;
+      const face=u<corner?-1:1,edge=abs(u)===w||u===corner;
+      const base=(face===dir?12.8:5.8)+sin(u/w*3)*dir*.9;
       for(let j=0;j<h;j++){
-        let ch=pick(light?'#%::+=+':'i:;=+..'),v=(light?11:6)+int(-2,2),mode='wall',ink=0;
-        if(edge){ch='|';v=light?14:8}
-        else if(j===0||j===h-1||j%6===5){ch=pick('==-');v+=2}
-        else if((u+w)%3===2&&j%6>=1&&j%6<=3){
-          ch=j%6===1?'^':j%6===2?'#':'n';v=glow?int(11,15):4;
-          mode='lamp';ink=glow?2:0;
+        const row=j%storey,mortar=(u+w+floor(j/2)%2*2)%5;
+        let v=base+r(-1.3,1.3)-j/h*2.1,ink='stone',mode='';
+        let ch=j%2===0?pick('=-_+'):mortar===0?'|':pick(':#%+;');
+        if(edge){ch='|';v=(u*dir>0?14:7)}
+        else if(row===0||row===storey-1){ch=row?'_':'=';v+=row?-2:2}
+        else if(abs(u-corner)>1&&abs(u)<w){
+          const k=(u+w-2)%pitch;
+          if(k===0&&row>=2&&row<=storey-3){
+            const lit=(x*3+u+floor(j/storey)*11)%7!==0;
+            ch=row===2?'^':row===storey-3?'U':'#';
+            v=lit?int(14,15):2;
+            if(lit){ink='gold';mode='lamp'}
+          }else if(k===1||k===pitch-1){v-=2;ch=row===2?(k===1?'\\':'/'):'|'}
         }
-        put(x+u+shift,y-h+j-dep,ch,v,mode,ink);
+        put(x+u,tip+j-dep,ch,v*depth,ink,mode);
       }
-      const top=tip-roof+round((roof-bend)*abs(u)/w);
+      const top=tip-roof+round((roof-bend-1)*abs(u)/w);
       for(let b=tip-dep-1;b>=top;b--){
-        const border=b===top;
-        const lit=u*az>0;
-        const ch=border?(u<0?'/':'\\'):pick(lit?'/xX#=+':'..:^/\\');
-        put(x+u+shift,b,ch,border?15:lit?int(9,14):int(4,8),'tile');
+        const border=b===top,lit=u*dir>0,band=(tip-b-dep)%6===1;
+        const ch=border?(u<0?'/':'\\'):band?'=':pick(lit?'/X#x%':'..:^/\\');
+        put(x+u,b,ch,(border?14:band?9:lit?int(8,12):int(2,5))*depth,'roof');
       }
-      put(x+u+shift,tip-dep-1,'=',light?13:8);
+      put(x+u,tip-dep-1,'=',12*depth,'stone');
     }
-    put(x+shift,tip-roof,'A',15);
     if(flag){
-      for(let j=1;j<=4;j++)put(x+shift,tip-roof-j,'|',12);
-      for(let j=1;j<=6;j++)put(x+shift-j,tip-roof-4,pick('#%M='),int(12,15),'flag',1);
-    }else put(x+shift,tip-roof-1,'+',14);
+      for(let j=1;j<=6;j++)put(x,tip-roof-j,'|',14);
+      for(let j=1;j<=10;j++)for(let k=0;k<2;k++)
+        put(x-j,tip-roof-6+k,pick('#%M='),int(11,15),'scarlet','flag');
+    }else put(x,tip-roof-1,'+',14);
   }
   function aqueduct(a,b,y,h,pitch){
     for(let x=a;x<=b;x++){
       const u=((x-a)%pitch)/pitch;
       const arch=round(h*.75*sin(Math.PI*u)**.52);
       for(let j=0;j<h-arch;j++){
-        put(x,y+j,j===0?'=':j===h-arch-1?(u<.5?'/':'\\'):pick('|.#+:'),j===0?14:int(6,10),'wall');
+        put(x,y+j,j===0?'=':j===h-arch-1?(u<.5?'/':'\\'):pick('|.#+:'),j===0?11:int(4,8),'stone');
       }
       if((x-a)%pitch===0){
-        put(x,y-1,'|',8);put(x,y-2,'*',15,'lamp',2);
+        put(x,y-1,'|',10);put(x,y-2,'*',15,'gold','lamp');
       }
     }
   }
-  // Different topologies, not four colour palettes.
-  const gateY=type===3?48:51;
-  if(type===0){
-    aqueduct(C-133,C+131,45,13,16);
-    rock(focus,48,41,12);
-    for(let j=0;j<10;j++){
-      const u=int(-30,30);
-      tower(focus+u,44,int(2,5),int(7,18),int(5,11));
+  r=randomStream(seed*91);
+  // A solid foot for the keep, with a tier of smaller silhouettes.
+  if(type!==3){
+    for(let x=focus-76;x<=focus+76;x++){
+      const u=abs(x-focus);
+      const top=floor(76+u*.16+sin(x*.36)*1.5);
+      const value=4.5+sin(x*.6)*1.7+r(-1,1);
+      for(let y=top;y<lake;y++)put(x,y,pick('/|:!l+=.'),value+r(-1,1),'rock');
     }
-    for(let s of [-1,1])tower(focus+s*14,40,5,int(12,18),int(8,10),true);
-    tower(focus,41,8,19,12,true);
-    for(let j=-3;j<=3;j++)tower(focus+j*9,48,4,int(5,11),int(4,7));
+    r=randomStream(seed*91);
+  }
+  if(type===0){
+    aqueduct(0,W-1,77,16,25);
+    rock(focus,82,80,11);
+    for(let j=0;j<20;j++){
+      const u=int(-62,62);
+      tower(focus+u,78,int(3,8),int(12,29)-floor(abs(u)*.14),int(7,18),false,.61);
+    }
+    for(const s of [-1,1]){
+      tower(focus+s*31,71,8,int(23,29),int(16,21),true,.8);
+      tower(focus+s*16,70,8,int(29,35),int(15,22),false,.91);
+    }
+    tower(focus,65,11,31,20,true);
+    tower(focus,76,16,23,14);
+    for(const s of [-1,1]){
+      tower(focus+s*17,76,4,22,12);
+      for(let j=0;j<6;j++)tower(focus+s*(24+j*8),81,5,int(8,15),int(7,13),j===0,.83);
+    }
+    for(let y=-7;y<=7;y++)for(let x=-11;x<=11;x++){
+      const d=hypot(x*cell,y),a=Math.atan2(y,x*cell);
+      if(d>7)continue;
+      const ray=cos(a*10+d*.33);
+      put(focus+x,60+y,d>6?'O':d<1.6?'@':ray>0?'*':'.',d>6?12:ray>0||d<1.6?15:4,d>6?'stone':'gold','lamp');
+    }
   }else if(type===1){
-    aqueduct(C-50,C+51,38,19,25);
-    for(let s of [-1,1]){
-      const x=C+s*int(26,37);
-      rock(x,46,22,17);
-      tower(x,44,8,int(16,23),int(9,12),true);
-      tower(x+s*12,43,5,int(8,15),7);
-      tower(x-s*9,47,5,10,8);
-      for(let i=0;i<4;i++)tower(x+int(-21,21),50,4,5,int(4,7));
+    aqueduct(C-83,C+83,64,28,33);
+    for(const s of [-1,1]){
+      const x=C+s*int(44,63);
+      rock(x,81,39,13);
+      tower(x,74,15,int(30,40),int(17,24),true);
+      tower(x+s*20,77,9,int(18,26),14);
+      tower(x-s*16,78,8,18,14);
+      for(let i=0;i<6;i++)tower(x+int(-36,36),84,6,9,int(7,12));
     }
-    rock(C,49,11,7);
+    rock(focus,84,22,10);
   }else if(type===2){
-    aqueduct(C-133,C+131,39,20,19);
-    aqueduct(C-133,C+131,30,9,10);
-    for(let j=-4;j<=4;j++){
-      const x=C+j*19;
-      if(r()<.6)tower(x,30,int(2,4),int(3,7),int(3,6),j%2===0);
+    aqueduct(0,W-1,61,32,34);
+    aqueduct(0,W-1,47,14,17);
+    for(let j=-6;j<=6;j++){
+      const x=C+j*31;
+      if(r()<.76)tower(x,47,int(4,7),int(6,12),int(6,12),j%2===0);
     }
-    rock(focus,50,21,10);
-    tower(focus+mirror*6,49,6,14,9);
-    tower(focus-mirror*9,48,8,22,11,true);
+    rock(focus,84,41,9);
+    tower(focus+sign*11,83,12,25,16);
+    tower(focus-sign*14,81,13,39,21,true);
   }else{
-    for(let j=0;j<6;j++){
-      const x=C+[-68,-40,-13,18,41,72][j]*mirror+int(-5,5);
-      const y=[33,46,31,42,26,38][j]+int(-3,4);
-      const w=int(8,14);
-      rock(x,y,w,int(8,17));
-      tower(x,y+1,4,int(5,11),int(4,7),j%2===1);
-      for(let s of [-1,1])pine(x+s*6,y+1,int(3,7),7);
+    for(let j=0;j<7;j++){
+      const x=C+[-144,-99,-60,-25,38,86,142][j]*sign+int(-7,7);
+      const y=[58,47,68,46,68,42,61][j]+int(-5,5);
+      rock(x,y,20,int(11,20));
+      tower(x,y+1,7,int(9,18),int(6,12),j%2===1);
+      for(const s of [-1,1])pine(x+s*11,y+1,int(6,13),9);
     }
-    rock(focus,46,22,9);
-    tower(focus-5,46,6,18,12,true);
+    rock(focus,81,39,13);
+    tower(focus-8,80,11,31,18,true);
   }
-  tower(focus,gateY,6,7,5);
-  for(let i=-2;i<=2;i++){
-    for(let j=0;j<=5-abs(i);j++){
-      put(focus+i,gateY-j,j===5-abs(i)?(i<0?'/':'\\'):abs(i)===2?'|':pick('#MH%'),15,'lamp',2);
-    }
-  }
-  // A rose window fitted into the central facade.
-  if(type===0){
-    const rows=['  .+.  ',' /o#o'+String.fromCharCode(92)+' ','+O*@*O+',' '+String.fromCharCode(92)+'o#o/ ','  +++  '];
-    rows.forEach((s,j)=>[...s].forEach((ch,i)=>{
-      if(ch!==' ')put(focus+i-3,26+j,ch,15,'lamp',i===3||j===2?2:0);
-    }));
-  }
-  // In the second state the upper city breaks loose and hangs upside down.
   if(red){
+    // Split the city into suspended wings and invert the central keep.
     const copy=cells.slice();
-    for(let y=0;y<45;y++){
-      const gap=round(8+sin(y*.19)*4+y*.53),shift=int(0,3);
-      for(let i=-50;i<=50;i++){
-        const p=copy[y*W+focus+i];
-        if(p&&['tile','lamp','wall','flag'].includes(p.mode))put(p.x,p.y,' ');
-      }
-      for(let i=-50;i<=50;i++){
-        const p=copy[y*W+focus+i];
-        if(!p||!['tile','lamp','wall','flag'].includes(p.mode))continue;
-        put(focus+i+Math.sign(i||1)*(gap+shift),y,p.ch,p.v,p.mode,p.ink);
-        if(y>11&&abs(i)<21)put(focus+i,round((43-y)*.77),p.ch,p.v,'tile');
+    const building=p=>p&&['stone','roof','gold','scarlet'].includes(p.ink);
+    for(let y=0;y<76;y++)for(let u=-80;u<=80;u++)
+      if(building(copy[y*W+focus+u]))put(focus+u,y,' ');
+    for(let y=0;y<76;y++){
+      const gap=round(11+sin(y*.19)*6+y*.42)+int(0,3);
+      for(let u=-80;u<=80;u++){
+        const p=copy[y*W+focus+u];if(!building(p))continue;
+        put(focus+u+Math.sign(u||1)*gap,y,p.ch,p.v,p.ink,p.mode);
+        if(y>21&&abs(u)<36)put(focus+u,round((76-y)*.57),p.ch,p.v,'stone');
       }
     }
-    for(let u=-22;u<=22;u++)for(let v=-12;v<=12;v++){
+    for(let u=-42;u<=42;u++)for(let v=-21;v<=21;v++){
       const d=hypot(u*cell,v);
-      if(d<10.8)put(focus+u,31+v,abs(u)<1?'|':' ',7,'core',1);
-      if(abs(d-11)<.55)put(focus+u,31+v,pick(code),13,'orbit',1);
-      if(abs(u)*1.25+abs(v)<6)put(focus+u,31+v,pick('M0%#'),14,'pulse',2);
+      if(d<18)put(focus+u,52+v,abs(u)<1?'|':' ',7,'aqua');
+      if(abs(d-18)<.56)put(focus+u,52+v,pick(code),13,'aqua','orbit');
+      if(abs(u)*1.1+abs(v)<10)put(focus+u,52+v,pick('M0%#'),14,'gold','pulse');
     }
-  }
-  // Light reflected from the actual columns above the waterline.
-  for(let y=59;y<80;y++)for(let x=0;x<W;x++){
-    if(type===3||r()<.09)continue;
-    const source=cells[(57-2*(y-59))*W+x+int(-2,2)];
-    const ink=source?.ink||((abs(x-focus)<int(4,17)&&r()<.26)?2:0);
-    put(x,y,pick('._-~=~'),ink?int(9,14):int(5,11),'wave',ink);
-  }
-  const route=seed%2?1:-1;
-  function path(y){
-    const t=clamp((y-gateY)/(foot-gateY));
-    return round(mix(focus,hero+5,t)+sin(t*Math.PI)*route*(type===0?8:16));
-  }
-  for(let y=gateY+1;y<=foot+1;y++){
-    const x=path(y),w=round(2+(y-gateY)*.38);
-    for(let i=-w;i<=w;i++){
-      const side=abs(i)===w;
-      put(x+i,y,side?'#':pick('=-_+.'),side?13:int(7,11),'wood');
-      if(!side)continue;
-      if(y%4===0){
-        line(x+i,y-3,x+i,y-1,'|',10);
-        put(x+i,y-4,'+',15,'lamp',2);
-      }else put(x+i,y-2,'~',7);
+    light(focus,52,22,.58,'aqua');
+  }else if(type===0)light(focus,60,12,.46);
+  if(type!==3){
+    const old=r;r=randomStream(seed*76);
+    for(const dir of [-1,1])for(let i=0;i<23;i++){
+      const dx=int(22,79),x=focus+dir*dx;
+      pine(x,int(89,92),int(7,15)+floor(dx*.055),int(5,9),true);
     }
+    r=old;
   }
-  for(let x=0;x<W;x++){
-    const u=x-hero;
-    const y0=round(74-min(13,abs(u)*.133)+sin(u*.09)*2+r(-1,1));
-    for(let y=y0;y<H;y++){
-      if(abs(x-path(y))<10&&y<74)continue;
-      if(abs(x-path(y))<10+(y-74)*.68){
-        put(x,y,pick('.:~_- '),int(2,6),'wood');
-      }else{
-        put(x,y,pick('/\\|iVw. :;'),int(4,11),'grass');
-        if(r()<.027){
-          put(x,y-1,pick('@*o+'),int(9,15),'bloom',red?1:0);
-          put(x,y,'Y',8,'grass');
-        }
-      }
-    }
+  tower(focus,gateY,11,11,8);
+  for(const s of [-1,1])tower(focus+s*12,gateY,4,13,9);
+  for(let i=-4;i<=4;i++)for(let j=0;j<=10-abs(i);j++){
+    put(focus+i,gateY-j,j===10-abs(i)?(i<0?'/':'\\'):abs(i)===4?'|':pick('#MH%'),15,'gold','lamp');
+  }
+  light(focus,gateY-4,15,.74);
+  // Reflections sample the completed skyline in reverse. Each row has its own
+  // ripple phase. Keep the point projected below the gate visible beside the path.
+  r=randomStream(seed*17);
+  for(let y=lake;y<=max(...shore);y++)for(let x=0;x<W;x++){
+    if(terrain[y*W+x]!==WATER)continue;
+    const j=y-lake,dx=round(sin(j*2.7)*1.6+r(-1,1)*(1+j*.085));
+    const sy=round(lake-1-j*2.63),sx=clamp(x+dx,0,W-1);
+    const src=cells[sy*W+sx];
+    const gate=abs(sx-focus)<r(3,14+j*.4)&&r()<.65-j*.011;
+    const lit=src?.ink==='gold'||gate;
+    const ink=lit?'gold':src?.ink==='ice'?'ice':src?.ink==='aqua'?'aqua':'water';
+    const v=lit?int(10,15):src?src.v*.96+r(-1,4):int(4,8);
+    put(x,y,lit?pick('==~+#+'):pick('~_-==-~'),v,ink,'wave');
+  }
+  // Bank is reserved land, even below moving reeds and along the bridge.
+  r=randomStream(seed*31);
+  for(let x=0;x<W;x++)for(let y=shore[x];y<H;y++){
+    if(terrain[y*W+x]!==MEADOW)continue;
+    const edge=y-shore[x],m=sin(x*.075+y*.24)+cos(x*.19-y*.46);
+    const v=clamp(9+2.6*m+r(-3,3)-(y-128)*.12,2,14);
+    if(edge<3)put(x,y,edge===0?pick('~=-_'):pick('..:~'),edge===0?13:4,'bank');
+    else put(x,y,pick('/\\|iVw. :;'),v,'grass',r()<.24?'grass':'');
   }
   for(const s of [-1,1]){
-    for(let i=0;i<9;i++){
-      const dx=int(49,120);
-      pine(C+s*dx,int(63,73),int(6,19)+(type===1?10:0),int(5,9));
+    for(let i=0;i<28;i++){
+      const x=C+s*int(91,238),base=shore[x]-4;
+      pine(x,base,round(abs(x-C)*r(.075,.29)),int(4,9),true);
     }
   }
-  // Flowers are small glyph constellations with a common stem.
-  for(let i=0;i<70;i++){
-    const x=int(4,W-5),y=int(71,88);
-    if(abs(x-hero)<25)continue;
+  for(let i=0;i<191;i++){
+    const x=int(4,W-5),y=int(110,149);
+    if(y<shore[x]+6||abs(x-route[y])<width[y]+7)continue;
     const h=int(2,5);
     for(let j=0;j<h;j++)put(x,y+j,'|',9,'grass');
     put(x-1,y+h-2,'\\',11,'grass');put(x+1,y+h-2,'/',8,'grass');
-    const ink=red?1:0;
-    put(x,y,'o',15,'bloom',2);
-    if(i%2===0){
-      put(x-1,y-1,'.',14,'bloom',ink);put(x+1,y-1,'.',14,'bloom',ink);
-      put(x-1,y+1,'L',11,'bloom',ink);put(x+1,y+1,'J',11,'bloom',ink);
-    }
-    put(x-1,y,'*',15,'bloom',ink);put(x+1,y,'*',15,'bloom',ink);
-    put(x,y-1,'*',15,'bloom',ink);put(x,y+1,'*',13,'bloom',ink);
+    put(x,y,'o',15,'gold','bloom');
+    if(i%2===0)for(const [u,v] of [[-1,0],[1,0],[0,-1],[0,1]])put(x+u,y+v,'*',int(11,15),'ice','bloom');
   }
-  for(let j=0;j<54;j++){
-    const x=int(0,W-1),y=int(27,73);
-    if(!cells[y*W+x]||cells[y*W+x].mode==='peak')put(x,y,'+',14,'spark',j%3===0?5:2);
-  }
-  // The traveller has an authored, readable silhouette and a moving scarf.
-  const cloak=[
-    '      _^_    ',
-    '     /###\\   ',
-    '     |@@@|   ',
-    '    /%%%%%\\  ',
-    '   /#M|M##\\  ',
-    '   |#X|@M#|  ',
-    '  /@M/|#X#|  ',
-    ' /##//|@M#\\  ',
-    '/%X///|#@M|  ',
-    '~~/#/M|/#%\\  ',
-    '   ^^| ^^^   ',
-    '     |  |    ',
-    '    /_  L_   '
-  ];
-  cloak.forEach((s,j)=>{
-    for(let i=s.search(/\S/);i<s.trimEnd().length;i++){
-      const ch=s[i];
-      put(hero+i-6,foot-12+j,ch,clamp(10+i*.55+int(-3,2),6,15),'cloak',j<11?1:0);
+  // Last visible deck and its lights, using the exact same road as navigation.
+  for(let y=gateY+1;y<H;y++){
+    const x=route[y],w=width[y];
+    for(let i=-w;i<=w;i++){
+      const rail=abs(i)===w,deck=terrain[y*W+x+i]===BRIDGE;
+      if(deck){
+        put(x+i,y,rail?'#':pick(y%2?'=-_+':'..~-'),rail?15:int(8,13),'wood');
+        if(rail&&y%6===0){
+          for(let j=1;j<=4;j++)put(x+i,y-j,'|',12,'wood');
+          put(x+i,y-5,'*',15,'gold','lamp');light(x+i,y-5,3.4,.42);
+        }
+      }else put(x+i,y,pick('.:~_- '),int(6,12)+(rail?3:0),'wood');
     }
-  });
-  line(hero+7,foot-9,hero+6,foot,'|',13);
-  put(hero+7,foot-10,'*',15,'lamp',2);
-  for(let i=0;i<20;i++)put(hero-2-i,foot-9,pick('~=%#X'),int(12,15),'scarf',1);
-  return {cells,red,type,hero,foot,focus,gateY,moonX,moonY};
+  }
+  const fireflies=[];
+  for(let j=0;j<49;j++){
+    const x=int(0,W-1),y=int(55,135);
+    if(!['stone','gold','roof'].includes(cells[y*W+x]?.ink))
+      fireflies.push({x,y,a:r(0,TAU),ink:j%5?'gold':'aqua'});
+  }
+  return {...map,cells,red,glows,fireflies};
 }

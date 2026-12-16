@@ -128,7 +128,7 @@ $('png').onclick=()=>{
 async function capture(change){
   if(busy)return;
   toggleMenu(false);busy=true;
-  const before={side,rift};
+  const before={side,rift,actors};
   const fps=12,frames=5*fps;
   const scale=min(1,900/max(view.width,view.height));
   const w=Math.round(view.width*scale),h=Math.round(view.height*scale);
@@ -139,10 +139,19 @@ async function capture(change){
   try{
     await new Promise(resolve=>setTimeout(resolve,35));
     if(change){
-      sides[1]??=world(seed,true);
-      rift=makeRift(sides[side].focus,31,time+.65);
+      sides[1]??=world(map,true);
+      rift=makeRift(sides[side].focus,52,time+.65);
     }
+    let elapsed=0;
+    function rewind(){
+      elapsed=0;actors=structuredClone(before.actors);
+    }
+    rewind();
     function sample(offset){
+      while(elapsed<offset){
+        const dt=min(1/60,offset-elapsed);
+        advance(map,actors,new Set(),dt);elapsed+=dt;
+      }
       const t=time+offset;
       if(rift&&t-rift.t>=2.65){side=1-side;rift=null}
       render(g,t);
@@ -150,7 +159,7 @@ async function capture(change){
     }
     const event=rift;
     const colors=indexColors([sample(0),sample(1.7),sample(4.5)]);
-    side=before.side;rift=event;
+    side=before.side;rift=event;rewind();
     const gif=gifWriter(w,h,colors.palette);
     for(let i=0;i<frames;i++){
       const delay=Math.round((i+1)*100/fps)-Math.round(i*100/fps);
@@ -164,7 +173,7 @@ async function capture(change){
     console.error(error);notice.textContent='GIF failed · Try PNG';
     setTimeout(()=>notice.hidden=true,3200);
   }finally{
-    side=before.side;rift=before.rift;busy=false;
+    side=before.side;rift=before.rift;actors=before.actors;busy=false;
     targets.forEach(el=>el.inert=false);draw();
   }
 }
