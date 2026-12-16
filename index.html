@@ -1,143 +1,27 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ASCII Object Studio — Motion Lab 0.0.8</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css">
-  <script src="geometry.js" defer></script>
-  <script src="objects.js" defer></script>
-  <script src="materials.js" defer></script>
-  <script src="effects.js" defer></script>
-  <script src="motion.js" defer></script>
-  <script src="main.js" defer></script>
-  <script src="gif.js" defer></script>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Crossing · ASCII Object Studio 0.1.0</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="crossing.css">
+<script src="landscape.js" defer></script><script src="crossing.js" defer></script><script src="capture.js" defer></script>
 </head>
 <body>
-  <header>
-    <h1>ASCII OBJECT STUDIO</h1>
-    <p>MOTION LAB 0.0.8</p>
-  </header>
-  <main>
-    <nav class="parts-panel" aria-labelledby="parts-heading">
-      <h2 id="parts-heading">Parts</h2>
-      <div id="parts"></div>
-    </nav>
-    <section class="scene" aria-label="Scene">
-      <div class="viewport">
-        <canvas role="img" aria-label="Isometric ASCII rendering of House_01">
-          Isometric ASCII rendering of House_01.
-        </canvas>
-      </div>
-      <div class="transport" role="group" aria-label="Animation">
-        <button id="play" type="button">▶ Play</button>
-        <label for="animation">Motion</label>
-        <select id="animation">
-          <option value="instability">Instability</option>
-          <option value="noise">Digital Noise</option>
-          <option value="signal">Signal Drift</option>
-          <option value="flow">Data Flow</option>
-          <option value="glitch">Micro Glitch</option>
-          <option value="off">Off</option>
-        </select>
-        <button id="export-gif" type="button" title="640 × 640 · 6 s · 15 fps" aria-live="polite">Export GIF</button>
-        <label for="speed">Speed</label>
-        <select id="speed">
-          <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
-          <option selected value="1">1×</option><option value="1.5">1.5×</option>
-          <option value="2">2×</option>
-        </select>
-      </div>
-      <dl class="stats" aria-label="Render statistics">
-        <div><dt>Algorithm</dt><dd id="stat-mode">—</dd></div>
-        <div><dt>Potential cells</dt><dd id="stat-cells">—</dd></div>
-        <div><dt>Drawn glyphs</dt><dd id="stat-glyphs">—</dd></div>
-        <div><dt>Last render</dt><dd id="stat-time">—</dd></div>
-      </dl>
-    </section>
-    <aside class="settings-panel" aria-label="Rendering controls">
-      <section class="panel-section" aria-labelledby="global-heading">
-        <h2 id="global-heading">Global</h2>
-        <div class="parameters global-parameters">
-          <div class="control">
-            <label for="object">Object</label>
-            <select id="object">
-              <option value="Cube_01">Cube_01</option>
-              <option value="House_01" selected>House_01</option>
-            </select>
-          </div>
-          <div class="control">
-            <label for="rendering-mode">Rendering Mode</label>
-            <select id="rendering-mode">
-              <option value="screen">Screen Grid</option>
-              <option value="surface" selected>Surface Grid</option>
-            </select>
-          </div>
-          <div class="control">
-            <div class="control-heading">
-              <label for="resolution">Resolution</label>
-              <output id="resolution-value" for="resolution">100%</output>
-            </div>
-            <input id="resolution" type="range" min="50" max="180" step="5" value="100">
-          </div>
-          <div class="control">
-            <div class="control-heading">
-              <label for="density">Density</label>
-              <output id="density-value" for="density">100%</output>
-            </div>
-            <input id="density" type="range" min="0" max="100" value="100">
-          </div>
-          <div class="control">
-            <label for="character-set">Character Set</label>
-            <select id="character-set">
-              <option value="mixed" selected>Mixed</option>
-              <option value="solid">Solid</option>
-              <option value="linear">Linear</option>
-              <option value="minimal">Minimal</option>
-            </select>
-          </div>
-          <div class="control">
-            <label for="seed">Seed</label>
-            <div class="seed-controls">
-              <input id="seed" type="number" min="0" max="4294967295" step="1" value="1" required>
-              <button id="random" type="button">Random Seed</button>
-            </div>
-          </div>
-          <button id="reset" type="button" class="full-width">Reset</button>
-        </div>
-      </section>
-      <section class="panel-section material-panel" aria-labelledby="material-heading">
-        <h2 id="material-heading">Material <span id="material-target">All Parts</span></h2>
-        <div class="control">
-          <label for="material-character-set">Local Character Set</label>
-          <select id="material-character-set">
-            <option value="inherit">Use Global</option>
-            <option value="mixed">Mixed (part default)</option>
-            <option value="solid">Solid</option>
-            <option value="linear">Linear</option>
-            <option value="minimal">Minimal</option>
-            <option value="" disabled hidden>Mixed values</option>
-          </select>
-        </div>
-        <button id="random-material" type="button">Randomize Material</button>
-        <div id="material-fields"></div>
-        <div class="control">
-          <h3 id="presets-heading">Effect Presets</h3>
-          <div class="presets" id="presets" role="group" aria-labelledby="presets-heading"></div>
-        </div>
-        <button id="reset-material" type="button">Reset Material</button>
-      </section>
-    </aside>
-  </main>
-  <template id="material-slider">
-    <div class="control material-slider">
-      <div class="control-heading">
-        <label></label>
-        <output></output>
-      </div>
-      <input type="range" min="0">
-    </div>
-  </template>
-</body>
-</html>
+<canvas id="view" aria-label="The Crossing. Click to fracture the landscape. Scroll to zoom, drag to move."></canvas>
+<header>
+<div class="brand"><svg viewBox="0 0 36 36" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 25 15 3h6l13 22-4 6H6zM5 30 18 8l13 22M10 31l8-14 8 14M15 31l3-5 3 5"/></svg><div>ASCII OBJECT STUDIO<small>WORLD LAB &nbsp; / &nbsp; 0.1.0</small></div></div>
+<nav><a href="editor.html">Object Lab ↗︎</a><button id="sound" title="Sound (M)" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg></button><button id="hide" title="Hide interface (H)" aria-label="Hide interface"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button></nav>
+</header>
+<footer>
+<section><small><i></i><span id="phase">01 &nbsp; MOONRISE</span></small><h1>The Crossing</h1></section>
+<div class="bar">
+<button id="play" title="Play / pause (Space)" aria-label="Pause">Ⅱ</button>
+<button id="tear" title="Click anywhere in the scene (F)"><svg viewBox="0 0 24 24"><path d="m15 1-4 8h6l-9 14 3-10H5z"/></svg>Rift</button>
+<button id="next" title="New landscape (N)"><svg viewBox="0 0 24 24"><path d="M3 6h2q3 0 7 6t7 6h2m-4-4 4 4-4 4M3 18h2q3 0 5-3m4-6q2-3 5-3h2m-4-4 4 4-4 4"/></svg>Seed <b id="num"></b></button>
+<button id="save" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Save</span></button>
+<div id="exports" hidden><button id="png">Still &nbsp; PNG</button><button id="gif">Motion &nbsp; GIF · 5s</button><button id="event">Rift &nbsp; GIF · 5s</button></div>
+</div>
+<aside>CLICK TO OPEN A RIFT<br>SCROLL TO ZOOM</aside>
+</footer>
+<button id="show" hidden aria-label="Show interface">＋</button>
+<output hidden></output>
+</body></html>
