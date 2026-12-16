@@ -140,7 +140,7 @@ async function capture(change){
     await new Promise(resolve=>setTimeout(resolve,35));
     if(change){
       sides[1]??=world(seed,true);
-      rift={x:C+39,y:347,t:time+.65,radius:1370};
+      rift=makeRift(sides[side].focus,31,time+.65);
     }
     function sample(offset){
       const t=time+offset;
