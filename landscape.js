@@ -55,7 +55,26 @@ function geography(seed){
   for(const [x,z] of [[-13,33],[14,34],[10,41]]){
     grove(x,z,5);refuges.push([x+(x<0?2:-2),z]);
   }
-  return {seed,type,shore,phase,land,features,refuges};
+  const heights=new Uint8Array(161*161),woods=[];
+  // Banks enter the map from the north and west. Their intersection opens
+  // into a glacial basin. Keep the two inhabited islands on water.
+  for(let x=-80;x<=80;x++)for(let z=-80;z<=80;z++){
+    const west=-43-x+4*sin(z*.23+phase)+2*cos(z*.53)+.8*sin(z*1.41);
+    const north=-34-z+3.3*cos(x*.21+phase)+2*sin(x*.52)+sin(x*1.23);
+    const head=-36-(x+z)*.74+4*sin((x-z)*.26+phase)+2*cos(z*.54);
+    const east=x-44+4*sin(z*.32)+1.2*sin(z*1.61);
+    const edge=max(north,west,head,east);
+    if(edge<=0||x< -24&&x>=-39&&abs(z+5)<8)continue;
+    const h=clamp(1+floor(edge*.36+sin(x*.21+z*.25)+.6*cos(z*.44)),1,9);
+    heights[(z+80)*161+x+80]=h;
+    land[(z+80)*161+x+80]=BLOCK;
+    if(edge>2&&rng()<.135+.09*sin(x*.3+z*.12)){
+      const [u,v]=project(x,h,z);
+      if(u>0&&u<W&&v>0&&v<H+16)woods.push({x,z,base:h,h:rng(2,7)});
+    }
+  }
+  return {seed,type,shore,phase,land,heights,woods,features,refuges};
+
 }
 function ground(map,x,z){
   x=round(x);z=round(z);
@@ -65,12 +84,12 @@ function ground(map,x,z){
 // Packed style = 8-bit glyph plus a 4-bit intensity and a palette index.
 const style=(ch,v,ink)=>ch.charCodeAt(0)|(clamp(round(v),1,15)<<8)|(ink<<12);
 const STONE=0,ROOF=1,ICE=2,GOLD=3,LEAF=4,LAKE=5,FLAG=6,SOIL=7,
-      MAGIC=8,FOAM=9,SKY=10,BARK=11,INK=12,RUNE=13;
+      MAGIC=8,FOAM=9,SLATE=10,BARK=11,INK=12,RUNE=13;
 function world(map,dark){
   const {seed,type}=map,r=randomStream(seed),pick=s=>s[floor(r()*s.length)];
   const cells=new Uint16Array(W*H),depth=new Float32Array(W*H).fill(-999);
   const wet=new Uint8Array(W*H),mirror=new Uint16Array(W*H);
-  const flags=[],lights=[],stems=[],spray=[],embers=[],spires=[];
+  const crowns=[],chimneys=[],flags=[],lights=[],stems=[],spray=[],embers=[],spires=[];
   const voidEye=project(1,15,-9);
   const put=(u,v,d,ch,l,m)=>{
     u=round(u);v=round(v);
@@ -109,33 +128,45 @@ function world(map,dark){
     }
   }
   const mirrorDepth=new Float32Array(W*H).fill(-999);
-  const angle=map.phase;
-  const moonX=type===1?371:105,moonY=31;
+  // A continuous height field around the reservoir. A camera ray runs
+  // parallel to (1,1,1), so a unit of height adds one to both ground axes.
+  const heightAt=(x,z)=>abs(x)>80||abs(z)>80?0:map.heights[(round(z)+80)*161+round(x)+80];
+  const distant=randomStream(seed*127);
   for(let v=0;v<H;v++)for(let u=0;u<W;u++){
     const i=u+v*W,[x,z]=onPlane(u,v,0);
-    const edge=45+5*cos(u*.021+angle)+2*sin(u*.057+angle);
-    const md=hypot((u-moonX)*cell,v-moonY);
-    if(v<edge||md<=15){
-      const haze=exp(-abs(md-16)/8);
-      if(md<=15){
-        const lit=md>13.7||!dark;
-        cells[i]=style(lit?pick('@#W80%*'):pick(' .:'),lit?12+2*sin(.16*u+.71*v)+r(-1,2):3,lit?ICE:SKY);
-      }else if(abs(md-18)<.34||r()<.042)cells[i]=style(pick('..:+*'),r(6,15),ICE);
-      else if(r()<.38)cells[i]=style(pick('..-:~'),r(1,4)+haze*7,SKY);
-    }else{
-      wet[i]=1;depth[i]=x+z;
-      const moon=abs(u-moonX)<r(3,27)&&r()<.54;
-      cells[i]=style(pick('-.~_=-'),moon?r(7,14):r(4,10)+sin(u*.082+v*.54),moon?ICE:LAKE);
+    wet[i]=1;depth[i]=x+z;
+    const pool=exp(-((x+22)**2+(z-1)**2)/150)+exp(-((x-21)**2+(z-18)**2)/180);
+    const ripple=sin(x*.46+z*.41+sin(z*.42))+sin(x*.33-z*.19);
+    cells[i]=style(pick('_~-=..-'),r(3,8)+pool*4+ripple,pool>.48&&r()<pool*.32?FOAM:LAKE);
+    for(let y=10;y>0;y-=.5){
+      const gx=x+y,gz=z+y,level=heightAt(gx,gz);
+      if(level<y)continue;
+      const top=level===y;
+      const drop=level-min(heightAt(gx+.8,gz),heightAt(gx,gz+.8));
+      const rim=drop>1;
+      const sun=sin(gx*.54+gz*.21)*1.6+cos(gz*.36);
+      let value=(top?(rim?11:6.4):5.6)+sun+distant(-1.6,1.6);
+      const rock=top?rim?pick('X^#=+'):pick('..;/v:+='):pick('!/|l:;i\\');
+      put(u,v,gx+gz+y,rock,value,top?(rim?STONE:LEAF):SLATE);
+      break;
     }
     const [gx,gz]=onPlane(u,v,deck);
     const tile=ground(map,gx,gz);
-    if(gz<18||tile===WATER||tile===BRIDGE)continue;
+    if(heightAt(gx,gz)||gz<18||tile===WATER||tile===BRIDGE)continue;
     const glint=ground(map,gx,gz-1)===WATER;
     const m=tile===TRAIL?SOIL:LEAF;
-    const l=glint?14:r(6,13)+sin(gx*.4+gz*.25)*2;
+    const l=glint?14:r(5,12)+sin(gx*.4+gz*.25)*2;
     const ch=glint?'=':m===SOIL?pick('+:=-_.'):pick('/\\i|v;.w');
     put(u,v,gx+gz+deck,ch,l,m);
-    if(m===LEAF&&r()<.048)stems.push({u,v,d:gx+gz+deck,l,flower:r()<.27});
+    if(m===LEAF&&r()<.064)stems.push({u,v,d:gx+gz+deck,l,flower:r()<.22});
+  }
+  // Wet edges are derived from the same world elevations as the cliffs.
+  for(let v=0;v<H;v++)for(let u=0;u<W;u++){
+    const i=v*W+u;
+    if(!wet[i])continue;
+    if(!wet[i-W]&&v>0||!wet[i+W]&&v<H-1||!wet[i-1]&&u>0||!wet[i+1]&&u<W-1){
+      cells[i]=style(pick('=~:.+'),r(9,14),FOAM);
+    }
   }
   function block(x,z,base,w,b,h,kind){
     const l=x-w/2,q=x+w/2,j=z-b/2,f=z+b/2,top=base+h;
@@ -172,14 +203,16 @@ function world(map,dark){
       face([q,y,f],[q,y,j],[x,y+h,z],tile(true),true);
     }
   }
-  function pine(x,z,base,h){
+  function pine(x,z,base,h,far=false){
     const [u,v,d]=project(x,base,z);
     const rows=round(h*2.4);
-    for(let i=0;i<rows;i++){
+    const sway=!far||rows>11;
+    if(sway)crowns.push([round(u),round(v-rows),d+rows/2.4+.25,rows,far?SLATE:LEAF]);
+    for(let i=sway?3:0;i<rows;i++){
       const w=floor(i*.39*(.59+.42*((i%5)/4)));
       for(let j=-w;j<=w;j++){
         const rim=abs(j)===w;
-        put(u+j,v-rows+i,d+(rows-i)/2.4+.25,j===0?'|':rim?(j<0?'/':'\\'):pick('v/:i\\'),rim&&j<0?12:r(3,8),LEAF);
+        put(u+j,v-rows+i,d+(rows-i)/2.4+.25,j===0?'|':rim?(j<0?'/':'\\'):pick('v/:i\\'),rim&&j<0?(far?11:13):r(3,7),far?SLATE:LEAF);
       }
     }
     put(u,v,d+.1,'|',9,BARK);
@@ -208,8 +241,10 @@ function world(map,dark){
     block(x,z,h,5,4,3.3,'house');
     roof(x,z,h+3.3,5.7,4.7,3.1,true);
     block(x+1.35,z-.85,h+4.3,.77,.8,1.95,'rampart');
+    chimneys.push(project(x+1.35,h+6.25,z-.85));
     light(x-1,h+1.5,z+2,3,.46);
   }
+  for(const p of map.woods)pine(p.x,p.z,p.base,p.h,true);
   // Outer settlements, stepped masonry and a traversable raised causeway.
   for(const [x,z] of [[-32,-5],[30,-13],[30,12]]){
     const base=type===3?r(4,7):r(1,2.4);
@@ -231,10 +266,23 @@ function world(map,dark){
   }
   for(const p of map.features)pine(p.x,p.z,deck,p.h);
   if(type===2){
-    for(let i=-49;i<=45;i+=7){
+    for(let i=-42;i<=42;i+=7){
       block(i,-17,0,2,3,7,'rampart');
       block(i,-17,7,7,3,1.4,'rampart');
-      if(i%2)tower(i,-17,8.4,3.4,4,4);
+      if(i===21||i===35)tower(i,-17,8.4,3.4,3.1,3.6);
+    }
+  }
+  // Two cascades descend from the rim to the lake, following the bank.
+  const falls=[];
+  for(const x of [-23,21]){
+    let z=-22;
+    while(z> -58&&heightAt(x,z)<2)z--;
+    const h=heightAt(x,z);
+    if(h>=2){
+      const [u,v,d]=project(x,h,z);
+      falls.push([u,v,d,h]);
+      for(let j=0;j<h*2.4+2;j++)for(let i=-3;i<=3;i++)
+        put(u+i,v+j,d-j/2.4+.6,pick('!|l:.'),r(7,13),FOAM);
     }
   }
   block(0,-9,0,31,30,2,'rock');
@@ -302,5 +350,14 @@ function world(map,dark){
     if(r()<.027)spray.push([u,v,ref>>12===GOLD?GOLD:FOAM]);
   }
   for(let i=0;i<53;i++)embers.push([r(32,W-32),r(40,134),r(0,TAU)]);
-  return {seed,type,dark,cells,wet,depth,flags,lights,stems,spray,embers,spires,voidEye,focus:round(voidEye[0])};
+  const wells=[];
+  for(const [x,y] of [[109,78],[340,120],[447,102]]){
+    let best=Infinity,point;
+    for(const [u,v] of spray){
+      const dist=hypot((u-x)*cell,v-y);
+      if(dist<best){point=[u,v,depth[u+W*v]];best=dist}
+    }
+    if(point)wells.push(point);
+  }
+  return {seed,type,dark,cells,wet,depth,wells,falls,crowns,chimneys,flags,lights,stems,spray,embers,spires,voidEye,focus:round(voidEye[0])};
 }
