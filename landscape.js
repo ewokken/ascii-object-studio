@@ -1,5 +1,4 @@
 "use strict";
-// World units are glyph cells. Cells store visible surfaces, terrain stores gameplay.
 const W=504,H=156,C=W/2,cell=.64,TAU=Math.PI*2;
 const {floor,round,abs,min,max,cos,sin,exp,pow,sqrt,hypot}=Math;
 const clamp=(a,b=0,c=1)=>max(b,min(c,a));
@@ -18,319 +17,290 @@ function layer(w,h){
 const districts=['CITADEL','TWIN SPIRES','VIADUCT','SKY REEF'];
 const code='10=~+%#[]/<>?{}*';
 const indexOfSeed=seed=>(seed+1)%4;
-const BLOCK=0, WATER=1, MEADOW=2, TRAIL=3, BRIDGE=4;
-const lake=93,gateY=89,foot=126;
-function geography(seed){
-  const type=indexOfSeed(seed),r=randomStream(seed*8147);
-  const sign=seed===7319?1:r()<.5?-1:1;
-  const focus=C+round(([11,0,-29,22][type]+r(-5,5))*sign);
-  const hero=C-34*sign;
-  const phase=r(0,6),bend=r(18,30);
-  const moonX=focus+round(sign*[-21,0,66,-61][type]+r(-6,6));
-  const moonY=[42,44,35,37][type],radius=[31,33,23,26][type];
-  const shore=[],route=[],width=[],terrain=new Uint8Array(W*H);
-  for(let x=0;x<W;x++){
-    const u=x-C;
-    shore[x]=round(125-min(24,pow(abs(u)/14,1.14))+sin(u*.039+phase)*2.1+sin(u*.109+phase)*.7);
-  }
-  for(let y=gateY;y<H;y++){
-    const k=clamp((y-gateY)/(foot-gateY));
-    route[y]=round(mix(focus,hero,k)-sign*bend*sin(k*Math.PI)+sign*max(0,y-foot)*.93);
-    width[y]=round(3+8*k**2+max(0,y-foot)*.72);
-    for(let x=0;x<W;x++){
-      const road=abs(x-route[y])<=width[y];
-      terrain[y*W+x]=y>=shore[x]?(road?TRAIL:MEADOW):road?BRIDGE:y>=lake?WATER:BLOCK;
-    }
-  }
-  return {seed,type,sign,focus,hero,moonX,moonY,radius,shore,route,width,terrain};
+const BLOCK=0,WATER=1,MEADOW=2,TRAIL=3,BRIDGE=4;
+const gateZ=6,homeZ=35,deck=2;
+// Same orthogonal basis as House_01. X and Z span the floor, Y is up.
+// One common scale and a correction for the non-square character cell.
+const U=3.25,V=U*cell/sqrt(3),origin=85;
+function project(x,y,z){
+  return [C+(x-z)*U,origin+(x+z-2*y)*V,x+y+z];
 }
-function world(map,red){
-  const {seed,type,sign,focus,hero,moonX,moonY,radius,shore,route,width,terrain}=map;
-  let r=randomStream(seed);
-  const int=(a,b)=>floor(r(a,b+1)),pick=str=>str[floor(r()*str.length)];
-  const cells=new Array(W*H).fill(null),glows=[];
-  function put(x,y,ch,v,ink='stone',mode=''){
-    x=round(x);y=round(y);
-    if(x<0||x>=W||y<0||y>=H)return;
-    const i=y*W+x;
-    cells[i]=(!ch||ch===' ')?null:{x,y,ch,v:clamp(round(v),1,15),ink,mode,
-      a:((i*2654435761+seed*9781)>>>0)/4294967296*TAU};
-  }
-  function light(x,y,size,strength,ink='gold'){glows.push({x,y,size,strength,ink})}
-  // Moonlit air: changing glyph density in bands, atmospheric perspective.
-  for(let y=0;y<lake;y++)for(let x=0;x<W;x++){
-    const d=hypot((x-moonX)*cell,y-moonY);
-    const streak=sin(.043*x+y*.24)+.75*sin(x*.016-y*.61)+.4*sin(y*1.1+x*.025);
-    const back=exp(-max(0,d-radius)/23);
-    let v=back*8+streak*1.6+y*.04+r(-1,1);
-    if(r()<.022&&d>radius){
-      put(x,y,pick('.......:.*+'),int(8,15),'ice','star');
-    }else if(v>1.3){
-      put(x,y,pick(v>7?'.:~-=+':v>4?'..:-~ ':'.  .- '),v,'air');
+function onPlane(u,v,y){
+  const a=(u-C)/U,b=(v-origin)/V+2*y;
+  return [(a+b)/2,(b-a)/2];
+}
+function geography(seed){
+  const type=indexOfSeed(seed),rng=randomStream(seed*637);
+  const shore=26+round(rng(-2,2)),phase=rng(0,6);
+  const land=new Uint8Array(161*161);
+  const features=[],refuges=[];
+  function area(x,z){
+    if(abs(x)<16&&z>=-24&&z<gateZ)return BLOCK;
+    const bank=shore+round(sin(x*.35+phase)*1.45+sin(.112*x)*2);
+    if(z>=bank&&z<52+sin(.4*x)*3&&x>=-38&&x<28){
+      return abs(x-max(0,z-homeZ)*.65)<3?TRAIL:MEADOW;
     }
-    const a=Math.atan2(y-moonY,(x-moonX)*cell);
-    if(abs(d-radius-4)<.33&&sin(7*a)>.23)put(x,y,r()<.1?'+':'.',11,'ice');
-    if(d>radius)continue;
-    const n=sin(x*.14+y*.29)+sin(y*.42-x*.09)+sin(x*.37+y*.17)+r(-1,1);
-    const edge=d>radius-1.25;
-    if(red){
-      put(x,y,edge?pick('#@+*'):pick('   :.'),edge?15:3,edge?'gold':'violet');
+    if(abs(x)<=2&&z>=gateZ&&z<=bank)return BRIDGE;
+    return WATER;
+  }
+  for(let z=-80;z<=80;z++)for(let x=-80;x<=80;x++)land[(z+80)*161+x+80]=area(x,z);
+  function grove(x,z,h){
+    features.push({kind:'pine',x,z,h});
+    if(area(x,z)===MEADOW)land[(z+80)*161+x+80]=BLOCK;
+  }
+  for(let i=0;i<130;i++){
+    const x=round(rng(-37,27)),z=round(rng(22,51));
+    if(area(x,z)===MEADOW&&(abs(x)>17||z>43||z<28&&abs(x)>7))grove(x,z,rng(2,7));
+  }
+  for(const [x,z] of [[-13,33],[14,34],[10,41]]){
+    grove(x,z,5);refuges.push([x+(x<0?2:-2),z]);
+  }
+  return {seed,type,shore,phase,land,features,refuges};
+}
+function ground(map,x,z){
+  x=round(x);z=round(z);
+  return abs(x)>80||abs(z)>80?BLOCK:map.land[(z+80)*161+x+80];
+}
+// A projected cell keeps the nearest surface along the camera ray.
+// Packed style = 8-bit glyph plus a 4-bit intensity and a palette index.
+const style=(ch,v,ink)=>ch.charCodeAt(0)|(clamp(round(v),1,15)<<8)|(ink<<12);
+const STONE=0,ROOF=1,ICE=2,GOLD=3,LEAF=4,LAKE=5,FLAG=6,SOIL=7,
+      MAGIC=8,FOAM=9,SKY=10,BARK=11,INK=12,RUNE=13;
+function world(map,dark){
+  const {seed,type}=map,r=randomStream(seed),pick=s=>s[floor(r()*s.length)];
+  const cells=new Uint16Array(W*H),depth=new Float32Array(W*H).fill(-999);
+  const wet=new Uint8Array(W*H),mirror=new Uint16Array(W*H);
+  const flags=[],lights=[],stems=[],spray=[],embers=[],spires=[];
+  const voidEye=project(1,15,-9);
+  const put=(u,v,d,ch,l,m)=>{
+    u=round(u);v=round(v);
+    if(u<0||u>=W||v<0||v>=H)return;
+    const i=u+v*W;
+    if(d<depth[i]-.0001)return;
+    depth[i]=d;cells[i]=ch===' '?0:style(ch,l,m);wet[i]=0;
+  };
+  function light(x,y,z,size,strength,ink=GOLD){
+    const [u,v,d]=project(x,y,z);lights.push({u,v,d,size,strength,ink});
+  }
+  // Rasterise planar faces in local face coordinates; interpolate true depth
+  // before choosing a glyph. Reproject submerged mirror geometry into the lake.
+  function face(A,B,D,material,triangle=false,reflect=true){
+    for(let pass=0;pass<=(reflect?1:0);pass++){
+      const vertex=p=>project(p[0],pass?-p[1]:p[1],p[2]);
+      const [x,y,d]=vertex(A),b=vertex(B),c=vertex(D);
+      const bx=b[0]-x,by=b[1]-y,cx=c[0]-x,cy=c[1]-y;
+      const det=bx*cy-cx*by;
+      if(abs(det)<1e-5)continue;
+      const x0=max(0,Math.ceil(x+min(0,bx)+min(0,cx))),x1=min(W-1,floor(x+max(0,bx)+max(0,cx)));
+      const y0=max(0,Math.ceil(y+min(0,by)+min(0,cy))),y1=min(H-1,floor(y+max(0,by)+max(0,cy)));
+      for(let v=y0;v<=y1;v++)for(let u=x0;u<=x1;u++){
+        const a=((u-x)*cy-(v-y)*cx)/det,k=((v-y)*bx-(u-x)*by)/det;
+        if(a<0||k<0||a>1||k>1||(triangle&&a+k>1))continue;
+        const i=v*W+u;
+        const z=d+(b[2]-d)*a+(c[2]-d)*k;
+        if(pass){
+          if(wet[i]&&z>mirrorDepth[i]){
+            mirrorDepth[i]=z;mirror[i]=material(a,k,u,v);
+          }
+        }else if(z>=depth[i]-.0001){
+          depth[i]=z;cells[i]=material(a,k,u,v);wet[i]=0;
+        }
+      }
+    }
+  }
+  const mirrorDepth=new Float32Array(W*H).fill(-999);
+  const angle=map.phase;
+  const moonX=type===1?371:105,moonY=31;
+  for(let v=0;v<H;v++)for(let u=0;u<W;u++){
+    const i=u+v*W,[x,z]=onPlane(u,v,0);
+    const edge=45+5*cos(u*.021+angle)+2*sin(u*.057+angle);
+    const md=hypot((u-moonX)*cell,v-moonY);
+    if(v<edge||md<=15){
+      const haze=exp(-abs(md-16)/8);
+      if(md<=15){
+        const lit=md>13.7||!dark;
+        cells[i]=style(lit?pick('@#W80%*'):pick(' .:'),lit?12+2*sin(.16*u+.71*v)+r(-1,2):3,lit?ICE:SKY);
+      }else if(abs(md-18)<.34||r()<.042)cells[i]=style(pick('..:+*'),r(6,15),ICE);
+      else if(r()<.38)cells[i]=style(pick('..-:~'),r(1,4)+haze*7,SKY);
     }else{
-      const k=clamp(12.8+n-(x-moonX)*.037,7,15);
-      put(x,y,edge?'@':pick(k>13?'@#%MW':k>11?'80O@&%':'=:o+*%'),edge?15:k,'ice');
+      wet[i]=1;depth[i]=x+z;
+      const moon=abs(u-moonX)<r(3,27)&&r()<.54;
+      cells[i]=style(pick('-.~_=-'),moon?r(7,14):r(4,10)+sin(u*.082+v*.54),moon?ICE:LAKE);
     }
+    const [gx,gz]=onPlane(u,v,deck);
+    const tile=ground(map,gx,gz);
+    if(gz<18||tile===WATER||tile===BRIDGE)continue;
+    const glint=ground(map,gx,gz-1)===WATER;
+    const m=tile===TRAIL?SOIL:LEAF;
+    const l=glint?14:r(6,13)+sin(gx*.4+gz*.25)*2;
+    const ch=glint?'=':m===SOIL?pick('+:=-_.'):pick('/\\i|v;.w');
+    put(u,v,gx+gz+deck,ch,l,m);
+    if(m===LEAF&&r()<.048)stems.push({u,v,d:gx+gz+deck,l,flower:r()<.27});
   }
-  function pine(x,y,h,v,snow=false){
-    for(let j=0;j<h;j++){
-      const w=floor(j*.29*(.7+.3*((j%5)/4)));
-      for(let u=-w;u<=w;u++){
-        const rim=abs(u)===w,lit=(moonX-x)*u>0;
-        const s=u===0?'|':rim?(u<0?'/':'\\'):pick('/\\v:;i ');
-        put(x+u,y-h+j,s,v+(lit&&rim?(snow?5:3):0)+r(-1,1)-j/h*1.6,snow?'pine':'rock');
-      }
-    }
-    put(x,y,'|',v,'rock');put(x,y-h,'^',v+3,'air');
-  }
-  for(let band=0;band<3;band++){
-    const phase=r(0,10),period=r(18,41);
-    for(let x=0;x<W;x++){
-      const amp=clamp((abs(x-C)-30)/166);
-      const ridge=abs(sin(x/period+phase))*23+sin(x*.17+phase)*4+sin(x*.51);
-      const y0=round(76+band*14-amp*(29+ridge+type*2)+r(-.8,.8));
-      const lit=sin(x/period*2+phase*2)*(x<moonX?1:-1);
-      for(let y=y0;y<lake;y++){
-        const v=clamp(10-band*2.7+lit*2.7-(y-y0)*.17+r(-1,1),2,14);
-        const ch=y===y0?pick('^/\\'):pick(lit>.2?'/%:|#;+=./':' .:/\\;  ');
-        put(x,y,ch,v,band===0?'mist':band===1?'air':'rock');
-      }
-      if(band&&amp>.28&&r()<.19)pine(x,y0+2,int(5,14),7-band*1.5);
-    }
-  }
-  function rock(x,y,w,h){
-    for(let u=-w;u<=w;u++){
-      const b=1-abs(u/w);
-      const base=round(y+3*b),length=round(h*(.16+.78*b)*r(.74,1.14));
-      const v=int(3,8)+sin(u*.6)*2;
-      for(let j=0;j<=length;j++){
-        put(x+u,base+j,j===0?pick('=+#_'):pick('!|:l71/\\.: '),v+r(-1,1)-j*.22,'rock');
-      }
-      if((red||type===3)&&r()<.45){
-        const tail=int(3,18);
-        for(let j=1;j<tail;j++)if(r()<.65)put(x+u,base+length+j,'1',9-j*.42,'aqua','fall');
-      }
-    }
-  }
-  // Polygonal towers. Facets are shaded independently, with masonry courses,
-  // staggered mortar, recessed windows, eaves, edge light and tiled spires.
-  function tower(x,y,w,h,roof,flag=false,depth=1){
-    const tip=y-h,corner=round(w*.31),bend=round(w*.27),dir=x>moonX?-1:1;
-    const pitch=w>=8?5:3,storey=w>=8?9:7;
-    for(let u=-w;u<=w;u++){
-      const dep=round(bend*abs(u-corner)/(w+corner));
-      const face=u<corner?-1:1,edge=abs(u)===w||u===corner;
-      const base=(face===dir?12.8:5.8)+sin(u/w*3)*dir*.9;
-      for(let j=0;j<h;j++){
-        const row=j%storey,mortar=(u+w+floor(j/2)%2*2)%5;
-        let v=base+r(-1.3,1.3)-j/h*2.1,ink='stone',mode='';
-        let ch=j%2===0?pick('=-_+'):mortar===0?'|':pick(':#%+;');
-        if(edge){ch='|';v=(u*dir>0?14:7)}
-        else if(row===0||row===storey-1){ch=row?'_':'=';v+=row?-2:2}
-        else if(abs(u-corner)>1&&abs(u)<w){
-          const k=(u+w-2)%pitch;
-          if(k===0&&row>=2&&row<=storey-3){
-            const lit=(x*3+u+floor(j/storey)*11)%7!==0;
-            ch=row===2?'^':row===storey-3?'U':'#';
-            v=lit?int(14,15):2;
-            if(lit){ink='gold';mode='lamp'}
-          }else if(k===1||k===pitch-1){v-=2;ch=row===2?(k===1?'\\':'/'):'|'}
+  function block(x,z,base,w,b,h,kind){
+    const l=x-w/2,q=x+w/2,j=z-b/2,f=z+b/2,top=base+h;
+    for(let side=0;side<2;side++){
+      const length=side?b:w;
+      const detail=(a,k,u,v)=>{
+        const col=floor(a*length*3.2),row=floor((1-k)*h*2.35);
+        const tone=(side?6.6:12.3)+r(-1.6,1.6)-1.5*(1-k);
+        if(kind==='rock')return style(pick('|!:/\\#.%'),tone*.73+sin(col*.37)*2,SOIL);
+        if(kind==='wood')return style(row%3===0?'=':pick('|#:'),tone,SOIL);
+        if(kind==='gate'&&!side&&abs(a-.5)<.225&&k<.83-abs(a-.5)*1.3)
+          return style(pick('MH%@'),15,GOLD);
+        if(a<.055||a>.945)return style('|',side?9:15,STONE);
+        if(row%8===0||row===1)return style(row?'=':'_',tone+3,STONE);
+        if(kind!=='rampart'&&col%6<2&&row%8>1&&row%8<7){
+          const bright=(floor(col/6)+floor(row/8)*3+round(x+z))%5!==0;
+          return style(row%8===2?'^':row%8===6?'U':'#',bright?15:3,bright?GOLD:STONE);
         }
-        put(x+u,tip+j-dep,ch,v*depth,ink,mode);
-      }
-      const top=tip-roof+round((roof-bend-1)*abs(u)/w);
-      for(let b=tip-dep-1;b>=top;b--){
-        const border=b===top,lit=u*dir>0,band=(tip-b-dep)%6===1;
-        const ch=border?(u<0?'/':'\\'):band?'=':pick(lit?'/X#x%':'..:^/\\');
-        put(x+u,b,ch,(border?14:band?9:lit?int(8,12):int(2,5))*depth,'roof');
-      }
-      put(x+u,tip-dep-1,'=',12*depth,'stone');
+        if(kind==='house'&&(col%7===1||row%5===1))return style('#',13,BARK);
+        return style(row%2?pick(':+%#'):pick('_=-:'),tone,STONE);
+      };
+      face(side?[q,base,f]:[l,base,f],side?[q,base,j]:[q,base,f],side?[q,top,f]:[l,top,f],detail);
     }
+    face([l,top,j],[q,top,j],[l,top,f],(a,k)=>style(pick(kind==='wood'?'_-|=':'%#+:-'),r(10,15),kind==='wood'?SOIL:STONE),false,false);
+  }
+  function roof(x,z,y,w,b,h,gable){
+    const l=x-w/2,q=x+w/2,j=z-b/2,f=z+b/2;
+    const tile=side=>(a,k,u,v)=>style(k<.07?'=':a<.05||a+k>.96?(side?'\\':'/'):pick(side?'/\\:x':'+xX/#'),(side?6:13.6)+r(-2,2)+((floor(k*h*2)%4===0)?2:0),ROOF);
+    if(gable){
+      face([l,y,f],[q,y,f],[x,y+h,f],(a,k)=>style(a<.1||a+k>.9?'#':pick('+=|%'),12,BARK),true);
+      face([q,y,f],[q,y,j],[x,y+h,f],(a,k)=>style(k<.04||k>.95?'=':pick('/#xX:'),r(7,13),ROOF));
+    }else{
+      face([l,y,f],[q,y,f],[x,y+h,z],tile(false),true);
+      face([q,y,f],[q,y,j],[x,y+h,z],tile(true),true);
+    }
+  }
+  function pine(x,z,base,h){
+    const [u,v,d]=project(x,base,z);
+    const rows=round(h*2.4);
+    for(let i=0;i<rows;i++){
+      const w=floor(i*.39*(.59+.42*((i%5)/4)));
+      for(let j=-w;j<=w;j++){
+        const rim=abs(j)===w;
+        put(u+j,v-rows+i,d+(rows-i)/2.4+.25,j===0?'|':rim?(j<0?'/':'\\'):pick('v/:i\\'),rim&&j<0?12:r(3,8),LEAF);
+      }
+    }
+    put(u,v,d+.1,'|',9,BARK);
+  }
+  function tower(x,z,base,w,h,top,flag=false){
+    if(dark&&top>4){
+      const gap=r(1.7,3.8);
+      block(x,z,base,w,w,h*.46,'tower');
+      base+=h*.46+gap;h*=.47;
+      x+=r(-1.3,1.3);
+      spires.push(project(x,base,z));
+    }
+    block(x,z,base,w,w,h,'tower');
+    block(x,z,base+h-.65,w+.64,w+.64,.7,'rampart');
+    roof(x,z,base+h+.05,w+1,w+1,top,false);
+    const peak=base+h+top+.05;
     if(flag){
-      for(let j=1;j<=6;j++)put(x,tip-roof-j,'|',14);
-      for(let j=1;j<=10;j++)for(let k=0;k<2;k++)
-        put(x-j,tip-roof-6+k,pick('#%M='),int(11,15),'scarlet','flag');
-    }else put(x,tip-roof-1,'+',14);
+      const [u,v,d]=project(x,peak,z);
+      const n=min(8,max(4,round(v)-4));
+      for(let k=0;k<=n;k++)put(u,v-k,d+k/(2*V)+.25,'|',15,ICE);
+      flags.push({u:round(u),v:round(v)-n,d:d+n/(2*V)+.25});
+    }
+    light(x,base+h*.7,z+w/2,5,.25);
   }
-  function aqueduct(a,b,y,h,pitch){
-    for(let x=a;x<=b;x++){
-      const u=((x-a)%pitch)/pitch;
-      const arch=round(h*.75*sin(Math.PI*u)**.52);
-      for(let j=0;j<h-arch;j++){
-        put(x,y+j,j===0?'=':j===h-arch-1?(u<.5?'/':'\\'):pick('|.#+:'),j===0?11:int(4,8),'stone');
+  function cottage(x,z,h){
+    block(x,z,h,5,4,3.3,'house');
+    roof(x,z,h+3.3,5.7,4.7,3.1,true);
+    block(x+1.35,z-.85,h+4.3,.77,.8,1.95,'rampart');
+    light(x-1,h+1.5,z+2,3,.46);
+  }
+  // Outer settlements, stepped masonry and a traversable raised causeway.
+  for(const [x,z] of [[-32,-5],[30,-13],[30,12]]){
+    const base=type===3?r(4,7):r(1,2.4);
+    if(dark){
+      // Fragments hover independently. Their undersides trail lost characters.
+      for(let j=0;j<6;j++){
+        const a=x+r(-7,7),b=z+r(-6,6),alt=r(2,7);
+        block(a,b,alt,3.8,3.8,1.4,'rock');
+        block(a,b,alt+1.4,1.6,1.6,r(1,7),'tower');
+        spires.push(project(a,alt,b));
       }
-      if((x-a)%pitch===0){
-        put(x,y-1,'|',10);put(x,y-2,'*',15,'gold','lamp');
-      }
+      continue;
+    }
+    block(x,z,-.2,13,12,base+.2,'rock');
+    if(type===3)spires.push(project(x,base,z));
+    cottage(x-2,z+1,base);cottage(x+3,z-3,base);
+    for(let i=0;i<5;i++)pine(x+r(-6,6),z+r(-5,5),base,r(3,8));
+    if(type===2&&x>0)tower(x+4,z+3,base,3.8,6,5,true);
+  }
+  for(const p of map.features)pine(p.x,p.z,deck,p.h);
+  if(type===2){
+    for(let i=-49;i<=45;i+=7){
+      block(i,-17,0,2,3,7,'rampart');
+      block(i,-17,7,7,3,1.4,'rampart');
+      if(i%2)tower(i,-17,8.4,3.4,4,4);
     }
   }
-  r=randomStream(seed*91);
-  // A solid foot for the keep, with a tier of smaller silhouettes.
-  if(type!==3){
-    for(let x=focus-76;x<=focus+76;x++){
-      const u=abs(x-focus);
-      const top=floor(76+u*.16+sin(x*.36)*1.5);
-      const value=4.5+sin(x*.6)*1.7+r(-1,1);
-      for(let y=top;y<lake;y++)put(x,y,pick('/|:!l+=.'),value+r(-1,1),'rock');
-    }
-    r=randomStream(seed*91);
-  }
-  if(type===0){
-    aqueduct(0,W-1,77,16,25);
-    rock(focus,82,80,11);
-    for(let j=0;j<20;j++){
-      const u=int(-62,62);
-      tower(focus+u,78,int(3,8),int(12,29)-floor(abs(u)*.14),int(7,18),false,.61);
-    }
-    for(const s of [-1,1]){
-      tower(focus+s*31,71,8,int(23,29),int(16,21),true,.8);
-      tower(focus+s*16,70,8,int(29,35),int(15,22),false,.91);
-    }
-    tower(focus,65,11,31,20,true);
-    tower(focus,76,16,23,14);
-    for(const s of [-1,1]){
-      tower(focus+s*17,76,4,22,12);
-      for(let j=0;j<6;j++)tower(focus+s*(24+j*8),81,5,int(8,15),int(7,13),j===0,.83);
-    }
-    for(let y=-7;y<=7;y++)for(let x=-11;x<=11;x++){
-      const d=hypot(x*cell,y),a=Math.atan2(y,x*cell);
-      if(d>7)continue;
-      const ray=cos(a*10+d*.33);
-      put(focus+x,60+y,d>6?'O':d<1.6?'@':ray>0?'*':'.',d>6?12:ray>0||d<1.6?15:4,d>6?'stone':'gold','lamp');
-    }
-  }else if(type===1){
-    aqueduct(C-83,C+83,64,28,33);
-    for(const s of [-1,1]){
-      const x=C+s*int(44,63);
-      rock(x,81,39,13);
-      tower(x,74,15,int(30,40),int(17,24),true);
-      tower(x+s*20,77,9,int(18,26),14);
-      tower(x-s*16,78,8,18,14);
-      for(let i=0;i<6;i++)tower(x+int(-36,36),84,6,9,int(7,12));
-    }
-    rock(focus,84,22,10);
-  }else if(type===2){
-    aqueduct(0,W-1,61,32,34);
-    aqueduct(0,W-1,47,14,17);
-    for(let j=-6;j<=6;j++){
-      const x=C+j*31;
-      if(r()<.76)tower(x,47,int(4,7),int(6,12),int(6,12),j%2===0);
-    }
-    rock(focus,84,41,9);
-    tower(focus+sign*11,83,12,25,16);
-    tower(focus-sign*14,81,13,39,21,true);
-  }else{
-    for(let j=0;j<7;j++){
-      const x=C+[-144,-99,-60,-25,38,86,142][j]*sign+int(-7,7);
-      const y=[58,47,68,46,68,42,61][j]+int(-5,5);
-      rock(x,y,20,int(11,20));
-      tower(x,y+1,7,int(9,18),int(6,12),j%2===1);
-      for(const s of [-1,1])pine(x+s*11,y+1,int(6,13),9);
-    }
-    rock(focus,81,39,13);
-    tower(focus-8,80,11,31,18,true);
-  }
-  if(red){
-    // Split the city into suspended wings and invert the central keep.
-    const copy=cells.slice();
-    const building=p=>p&&['stone','roof','gold','scarlet'].includes(p.ink);
-    for(let y=0;y<76;y++)for(let u=-80;u<=80;u++)
-      if(building(copy[y*W+focus+u]))put(focus+u,y,' ');
-    for(let y=0;y<76;y++){
-      const gap=round(11+sin(y*.19)*6+y*.42)+int(0,3);
-      for(let u=-80;u<=80;u++){
-        const p=copy[y*W+focus+u];if(!building(p))continue;
-        put(focus+u+Math.sign(u||1)*gap,y,p.ch,p.v,p.ink,p.mode);
-        if(y>21&&abs(u)<36)put(focus+u,round((76-y)*.57),p.ch,p.v,'stone');
-      }
-    }
-    for(let u=-42;u<=42;u++)for(let v=-21;v<=21;v++){
-      const d=hypot(u*cell,v);
-      if(d<18)put(focus+u,52+v,abs(u)<1?'|':' ',7,'aqua');
-      if(abs(d-18)<.56)put(focus+u,52+v,pick(code),13,'aqua','orbit');
-      if(abs(u)*1.1+abs(v)<10)put(focus+u,52+v,pick('M0%#'),14,'gold','pulse');
-    }
-    light(focus,52,22,.58,'aqua');
-  }else if(type===0)light(focus,60,12,.46);
-  if(type!==3){
-    const old=r;r=randomStream(seed*76);
-    for(const dir of [-1,1])for(let i=0;i<23;i++){
-      const dx=int(22,79),x=focus+dir*dx;
-      pine(x,int(89,92),int(7,15)+floor(dx*.055),int(5,9),true);
-    }
-    r=old;
-  }
-  tower(focus,gateY,11,11,8);
-  for(const s of [-1,1])tower(focus+s*12,gateY,4,13,9);
-  for(let i=-4;i<=4;i++)for(let j=0;j<=10-abs(i);j++){
-    put(focus+i,gateY-j,j===10-abs(i)?(i<0?'/':'\\'):abs(i)===4?'|':pick('#MH%'),15,'gold','lamp');
-  }
-  light(focus,gateY-4,15,.74);
-  // Reflections sample the completed skyline in reverse. Each row has its own
-  // ripple phase. Keep the point projected below the gate visible beside the path.
-  r=randomStream(seed*17);
-  for(let y=lake;y<=max(...shore);y++)for(let x=0;x<W;x++){
-    if(terrain[y*W+x]!==WATER)continue;
-    const j=y-lake,dx=round(sin(j*2.7)*1.6+r(-1,1)*(1+j*.085));
-    const sy=round(lake-1-j*2.63),sx=clamp(x+dx,0,W-1);
-    const src=cells[sy*W+sx];
-    const gate=abs(sx-focus)<r(3,14+j*.4)&&r()<.65-j*.011;
-    const lit=src?.ink==='gold'||gate;
-    const ink=lit?'gold':src?.ink==='ice'?'ice':src?.ink==='aqua'?'aqua':'water';
-    const v=lit?int(10,15):src?src.v*.96+r(-1,4):int(4,8);
-    put(x,y,lit?pick('==~+#+'):pick('~_-==-~'),v,ink,'wave');
-  }
-  // Bank is reserved land, even below moving reeds and along the bridge.
-  r=randomStream(seed*31);
-  for(let x=0;x<W;x++)for(let y=shore[x];y<H;y++){
-    if(terrain[y*W+x]!==MEADOW)continue;
-    const edge=y-shore[x],m=sin(x*.075+y*.24)+cos(x*.19-y*.46);
-    const v=clamp(9+2.6*m+r(-3,3)-(y-128)*.12,2,14);
-    if(edge<3)put(x,y,edge===0?pick('~=-_'):pick('..:~'),edge===0?13:4,'bank');
-    else put(x,y,pick('/\\|iVw. :;'),v,'grass',r()<.24?'grass':'');
-  }
+  block(0,-9,0,31,30,2,'rock');
+  block(0,-9,2,30,29,.45,'rampart');
   for(const s of [-1,1]){
-    for(let i=0;i<28;i++){
-      const x=C+s*int(91,238),base=shore[x]-4;
-      pine(x,base,round(abs(x-C)*r(.075,.29)),int(4,9),true);
+    block(s*14,-9,2.45,1.3,28,2.8,'rampart');
+    block(s*9,4.7,2.45,11,1.35,2.8,'rampart');
+    for(let j=0;j<5;j++)block(s*(5+2*j),4.7,5.25,1,1.35,.8,'rampart');
+    for(let j=0;j<12;j++)block(s*14,3-j*2.15,5.25,1.3,1,.75,'rampart');
+    tower(s*13.4,4,2.45,4.2,r(5.2,7.3),4.6,true);
+    tower(s*13,-20,2.45,4.5,6.8,5.2);
+    cottage(s*8.2,.3,2.45);
+    if(type!==1)cottage(s*9,-13,2.45);
+  }
+  if(!dark){
+    if(type===0){
+      block(0,-9,2.45,14,13,6,'tower');
+      tower(0,-12,8.45,7.2,7.3,6.7,true);
+      for(const s of [-1,1])tower(s*6.7,-6,2.45,5.3,r(9,12),6);
+      tower(0,-3.3,2.45,6.1,7.4,5.6);
+    }else if(type===1){
+      for(const s of [-1,1])tower(s*8,-11,2.45,7.5,10.6,5.6,true);
+      block(0,-11,10,10,3,2.7,'tower');
+      block(0,-3,2.45,7,5,4,'gate');
+    }else if(type===2){
+      tower(-6,-9,2.45,8.4,10,6.5,true);
+      for(let j=0;j<3;j++)tower(5,-4-j*6,2.45,4.5,6+j*2.5,4);
+    }else{
+      for(const s of [-1,1]){
+        block(s*7,-10,7,8,8,1.8,'rock');
+        spires.push(project(s*7,7,-10));
+        tower(s*7,-10,8.8,5,6,6,true);
+      }
+      tower(0,-3,2.45,5,4.7,4.3);
+    }
+  }else{
+    // Fractured pylons surround the breach. The organism occupies the keep.
+    for(const s of [-1,1]){
+      tower(s*10,-8,2.45,4.4,8,4.8,true);
+      for(let i=0;i<4;i++){
+        const x=s*(4+i*2.4),z=-5+i;
+        block(x,z,2.45,1.7,1.7,r(3,7),'rock');
+      }
     }
   }
-  for(let i=0;i<191;i++){
-    const x=int(4,W-5),y=int(110,149);
-    if(y<shore[x]+6||abs(x-route[y])<width[y]+7)continue;
-    const h=int(2,5);
-    for(let j=0;j<h;j++)put(x,y+j,'|',9,'grass');
-    put(x-1,y+h-2,'\\',11,'grass');put(x+1,y+h-2,'/',8,'grass');
-    put(x,y,'o',15,'gold','bloom');
-    if(i%2===0)for(const [u,v] of [[-1,0],[1,0],[0,-1],[0,1]])put(x+u,y+v,'*',int(11,15),'ice','bloom');
+  block(0,4.2,2,7.5,3.6,5.7,'gate');
+  roof(0,4.2,7.7,8.3,4.4,3.6,true);
+  light(0,4.1,6.2,7,.82);
+  block(0,17,1.27,5,22,.73,'wood');
+  for(let z=7;z<=27;z+=4)for(const s of [-1,1]){
+    const x=s*2.35;
+    block(x,z,0,.52,.52,3.45,'wood');
+    light(x,3.6,z,3.4,.63);
+    put(...project(x,3.6,z),'*',15,GOLD);
   }
-  // Last visible deck and its lights, using the exact same road as navigation.
-  for(let y=gateY+1;y<H;y++){
-    const x=route[y],w=width[y];
-    for(let i=-w;i<=w;i++){
-      const rail=abs(i)===w,deck=terrain[y*W+x+i]===BRIDGE;
-      if(deck){
-        put(x+i,y,rail?'#':pick(y%2?'=-_+':'..~-'),rail?15:int(8,13),'wood');
-        if(rail&&y%6===0){
-          for(let j=1;j<=4;j++)put(x+i,y-j,'|',12,'wood');
-          put(x+i,y-5,'*',15,'gold','lamp');light(x+i,y-5,3.4,.42);
-        }
-      }else put(x+i,y,pick('.:~_- '),int(6,12)+(rail?3:0),'wood');
+  // Fragment the inverted surface normals into horizontal glints.
+  for(let i=0;i<wet.length;i++){
+    if(!wet[i])continue;
+    const u=i%W,v=floor(i/W);
+    const ref=mirror[i+round(1.7*sin(v*1.72)+r(-1,1))];
+    if(ref){
+      const ink=ref>>12;
+      cells[i]=style(pick('_~-=+'),((ref>>8)&15)*.85+r(-2,2),ink===GOLD?GOLD:LAKE);
     }
+    if(r()<.027)spray.push([u,v,ref>>12===GOLD?GOLD:FOAM]);
   }
-  const fireflies=[];
-  for(let j=0;j<49;j++){
-    const x=int(0,W-1),y=int(55,135);
-    if(!['stone','gold','roof'].includes(cells[y*W+x]?.ink))
-      fireflies.push({x,y,a:r(0,TAU),ink:j%5?'gold':'aqua'});
-  }
-  return {...map,cells,red,glows,fireflies};
+  for(let i=0;i<53;i++)embers.push([r(32,W-32),r(40,134),r(0,TAU)]);
+  return {seed,type,dark,cells,wet,depth,flags,lights,stems,spray,embers,spires,voidEye,focus:round(voidEye[0])};
 }

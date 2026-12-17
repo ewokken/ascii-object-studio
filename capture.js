@@ -126,7 +126,7 @@ $('png').onclick=()=>{
   view.toBlob(b=>download(b,'png'));
 };
 async function capture(change){
-  if(busy)return;
+  if(busy||generating)return;
   toggleMenu(false);busy=true;
   const before={side,rift,actors};
   const fps=12,frames=5*fps;
@@ -150,7 +150,7 @@ async function capture(change){
     function sample(offset){
       while(elapsed<offset){
         const dt=min(1/60,offset-elapsed);
-        advance(map,actors,new Set(),dt);elapsed+=dt;
+        advance(map,actors,new Set(),dt,weather,!!side,time+elapsed);elapsed+=dt;
       }
       const t=time+offset;
       if(rift&&t-rift.t>=2.65){side=1-side;rift=null}

@@ -21,7 +21,7 @@ button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.6
 #sound[aria-pressed=true],#tear svg,b{color:var(--lit)}
 nav,.bar,#show{pointer-events:auto}
 nav{gap:4px}
-.bar,#exports,output{border:1px solid #e1edff38;background:#0a0d16e0;backdrop-filter:blur(16px);box-shadow:0 6px 26px #0005;border-radius:10px;padding:5px}
+.bar,#exports,output{border:1px solid #e1edff38;background:#0a0d16e0;box-shadow:0 6px 26px #0005;border-radius:10px;padding:5px}
 .bar{gap:4px;position:absolute;left:50%;transform:translateX(-50%)}
 #play{width:40px;background:#ffffff13}
 #exports{position:absolute;right:0;bottom:calc(100% + 10px)}
@@ -37,4 +37,11 @@ footer{padding-top:50px;flex-direction:column;gap:14px;align-items:flex-start}.b
 h1{font-size:26px;margin-top:3px}section small{font-size:9px}#save span{display:none}
 }
 @media(max-height:520px){header,footer{padding:8px 12px}section,aside{display:none}.bar{margin:auto}}
+#weather{color:#d8eefa;min-width:94px}
+#weather[data-mode="1"]{color:#75bdff}
+#weather[data-mode="2"]{color:#b4ecc8}
+#weather[data-mode="3"]{color:#ecb3ff}
+@media(max-width:1110px){aside{display:none}}
+@media(max-width:760px){.bar button{padding:0 6px;font-size:12px;gap:4px}#weather{min-width:0}#weather svg,#next svg,#tear svg{display:none}}
 
+#next:disabled{opacity:.65;cursor:progress}
