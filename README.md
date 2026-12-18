@@ -1,5 +1,7 @@
 # GLYPH ENGINE · ASCII Object Studio
 
+[Требования · PRD v2.0](docs/PRD.md) · [Работа с проектом](AGENTS.md) · [Роли SWARM](agents/roles.md)
+
 [Структура репозитория и проверки](docs/REORG-001.04.md) · [Методики GLYPH ENGINE v0.2](docs/ChatGPT-Skills.md) · Исходники редактора в `src/studio/`, мира в `src/world/`.
 
 ## World Lab 0.1.4 · The Crossing
