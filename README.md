@@ -1,4 +1,8 @@
-# ASCII Object Studio
+# GLYPH ENGINE
+
+[The Crossing 0.1.4](https://ewokken.github.io/glyph-engine/dev/) · [Motion Lab 0.0.8](https://ewokken.github.io/glyph-engine/dev/editor.html) · [Исходники](https://github.com/ewokken/glyph-engine/tree/dev) · [Архитектура](https://github.com/ewokken/glyph-engine/blob/dev/docs/REORG-001.04.md)
+
+В корне сайта сохранена ранняя версия ASCII Object Studio. Актуальные исходники находятся в ветке `dev`.
 
 ## Rendering Lab 0.0.4 — Digital Materials Lab
 
@@ -6,7 +10,7 @@
 
 ### Запуск
 
-Для локального запуска скачайте репозиторий, распакуйте архив и откройте `index.html` в браузере. Рядом с ним должны находиться CSS и JavaScript-файлы проекта. Установка пакетов и доступ к сети не требуются. [Опубликованная сборка на GitHub Pages](https://ewokken.github.io/ascii-object-studio/)
+Для локального запуска скачайте репозиторий, распакуйте архив и откройте `index.html` в браузере. Рядом с ним должны находиться CSS и JavaScript-файлы проекта. Установка пакетов и доступ к сети не требуются. [Опубликованная сборка на GitHub Pages](https://ewokken.github.io/glyph-engine/)
 
 ### Глобальные настройки
 
