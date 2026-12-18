@@ -4,7 +4,7 @@
 
 ## World Lab 0.1.4 · The Crossing
 
-[Открыть сцену](https://ewokken.github.io/ascii-object-studio/dev/) · [Открыть редактор](https://ewokken.github.io/ascii-object-studio/dev/editor.html)
+[Открыть сцену](https://ewokken.github.io/glyph-engine/dev/) · [Открыть редактор](https://ewokken.github.io/glyph-engine/dev/editor.html)
 
 Интерактивная 2.5D-сцена с двумя состояниями города. Для локального запуска откройте `index.html` из распакованного проекта. Зависимостей и внешних ассетов нет.
 
@@ -42,7 +42,7 @@
 
 ### Запуск
 
-Для локального запуска скачайте репозиторий, распакуйте архив и откройте `editor.html` в браузере. Сохраните рядом с ним папку `src` со всеми файлами. Установка пакетов и доступ к сети не требуются. [Опубликованная сборка на GitHub Pages](https://ewokken.github.io/ascii-object-studio/dev/editor.html)
+Для локального запуска скачайте репозиторий, распакуйте архив и откройте `editor.html` в браузере. Сохраните рядом с ним папку `src` со всеми файлами. Установка пакетов и доступ к сети не требуются. [Опубликованная сборка на GitHub Pages](https://ewokken.github.io/glyph-engine/dev/editor.html)
 
 ### Export GIF
 
