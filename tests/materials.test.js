@@ -8,9 +8,9 @@ const vm = require("node:vm");
 const {
   createMaterialState, selectedMaterials, commonMaterialValue, setMaterialValue,
   resetMaterials, applyEffectPreset, resolveMaterial, materialDefaults, effectPresets,
-} = require("../materials.js");
+} = require("../src/studio/materials.js");
 
-const objects = vm.runInNewContext(`${fs.readFileSync(path.resolve(__dirname, "../objects.js"), "utf8")}\nobjects;`);
+const objects = vm.runInNewContext(`${fs.readFileSync(path.resolve(__dirname, "../src/studio/objects.js"), "utf8")}\nobjects;`);
 const roofFace = { material: "roof", tone: "front" };
 
 test("materials follow model parts and stay independent within and across objects", () => {
@@ -78,8 +78,8 @@ test("material parameters clamp at their own bounds and reject invalid input", (
 });
 
 test('generation protects details, preserves alphabet and respects roof limits',()=>{
-  const { randomizeMaterial }=require('../materials.js');
-  const limits=require('../materials.js').materialDefaults;
+  const { randomizeMaterial }=require('../src/studio/materials.js');
+  const limits=require('../src/studio/materials.js').materialDefaults;
   for(const part of ['roof','walls','frame','windows','top']){
     for(const n of [0,0.5,0.999999]){
       const m={characterSet:'linear'};

@@ -1,8 +1,9 @@
 // From a dev checkout run node tests/world.cjs. No external dependencies.
+const {join}=require('node:path');
 const {readFileSync}=require('node:fs');
 const {runInNewContext}=require('node:vm');
 const assert=require('node:assert/strict');
-const sources=['landscape.js','actors.js','renderer.js'].map(x=>readFileSync(x,'utf8')).join('\n');
+const sources=['landscape.js','actors.js','renderer.js'].map(x=>readFileSync(join(__dirname,'..','src','world',x),'utf8')).join('\n');
 const model=runInNewContext(sources+'\n({geography,ground,population,advance,world,MEADOW,deck,gust,windPhase,homeZ,project,onPlane,banners,W})');
 const {geography,ground,population,advance,world,MEADOW,deck,gust,windPhase,homeZ,project,onPlane,banners,W}=model;
 for(let t=0;t<7200;t+=.37){

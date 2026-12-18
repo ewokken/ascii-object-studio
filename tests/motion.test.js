@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ctx = vm.createContext({settings:{seed:1}});
 for(const file of ['effects.js','motion.js'])
-  vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src','studio',file),'utf8'),ctx);
 const state = vm.runInContext('motion',ctx);
 const style = Object.freeze({part:'roof',glyphs:'-+=',effectSeed:42});
 const glyph = {text:'-',color:'#808080',dx:0,dy:0,scale:1};

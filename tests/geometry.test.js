@@ -7,7 +7,7 @@ const test = require("node:test");
 const vm = require("node:vm");
 
 const source = ["geometry.js", "objects.js"].map(file =>
-  fs.readFileSync(path.join(__dirname, "..", file), "utf8"));
+  fs.readFileSync(path.join(__dirname, "..", "src", "studio", file), "utf8"));
 const { objects, project, prepareObject, nearestFace, screenRight, screenDown, towardCamera, dot, subtract, cross } =
   vm.runInNewContext([...source,
     "({ objects, project, prepareObject, nearestFace, screenRight, screenDown, towardCamera, dot, subtract, cross })",

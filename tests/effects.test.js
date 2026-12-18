@@ -2,8 +2,8 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { prepareGlyphs, computeGlyph } = require("../effects.js");
-const { resolveMaterial, materialDefaults } = require("../materials.js");
+const { prepareGlyphs, computeGlyph } = require("../src/studio/effects.js");
+const { resolveMaterial, materialDefaults } = require("../src/studio/materials.js");
 
 const face = { id: "roof/east-slope/edge-2", material: "roof", tone: "top" };
 const cubeFace = { id: 0, material: "top" };
