@@ -1,6 +1,6 @@
 # GLYPH ENGINE · ASCII Object Studio
 
-[Структура репозитория и проверки](docs/REORG-001.04.md) · Исходники редактора в `src/studio/`, мира в `src/world/`.
+[Структура репозитория и проверки](docs/REORG-001.04.md) · [Методики GLYPH ENGINE v0.2](docs/ChatGPT-Skills.md) · Исходники редактора в `src/studio/`, мира в `src/world/`.
 
 ## World Lab 0.1.4 · The Crossing
 
