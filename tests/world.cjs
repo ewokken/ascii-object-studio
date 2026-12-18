@@ -25,6 +25,29 @@ for(const [x,y,z] of [[5,2,-7],[10,12,34],[-12.5,8,7]]){
   const [u1,v1,d1]=project(x+1,y+1,z+1);
   assert.ok(Math.hypot(u-u1,v-v1)<1e-8&&d1>d);
 }
+// BUILD-001A. Each cottage emits one chimney, even behind another building.
+// Move just the record on a copy to catch a second, hard-coded draw or an unused id.
+const west={id:'cottage-west',type:'cottage',x:-8.2,z:.3,baseY:2.45};
+const chimney=({x,z,baseY})=>project(x+1.35,baseY+6.25,z-.85);
+const originalChimney=chimney(west);
+for(const seed of [7319,7320,7321,7322]){
+  const map=geography(seed),copy=structuredClone(map);
+  assert.deepEqual(copy.buildings[west.id],west);
+  assert.equal(Object.values(copy.buildings).filter(b=>b.id===west.id).length,1);
+  assert.deepEqual(map.buildings,geography(seed).buildings);
+  const moved=copy.buildings[west.id];
+  Object.assign(moved,{x:-7,z:-1,baseY:3});
+  for(const dark of [false,true]){
+    const before=world(map,dark).chimneys;
+    const after=world(copy,dark).chimneys;
+    const matches=before.filter(p=>p.every((v,i)=>v===originalChimney[i]));
+    assert.equal(matches.length,1,`west cottage count on ${seed}, dark=${dark}`);
+    const expected=before.slice();
+    expected[before.indexOf(matches[0])]=chimney(moved);
+    assert.deepEqual(after,expected,`cottage order on ${seed}, dark=${dark}`);
+  }
+}
+console.log('PASS BUILD-001A: one map-local cottage, repeat generation, clone and both phases on 7319–7322.');
 for(const seed of [7864,6329,...Array.from({length:100},(_,i)=>7300+i)]){
   const map=geography(seed),actors=population(map);
   const {hero,rabbits}=actors;

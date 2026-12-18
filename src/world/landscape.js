@@ -19,6 +19,7 @@ const code='10=~+%#[]/<>?{}*';
 const indexOfSeed=seed=>(seed+1)%4;
 const BLOCK=0,WATER=1,MEADOW=2,TRAIL=3,BRIDGE=4;
 const gateZ=6,homeZ=35,deck=2;
+const WEST_COTTAGE='cottage-west';
 // Same orthogonal basis as House_01. X and Z span the floor, Y is up.
 // One common scale and a correction for the non-square character cell.
 const U=3.25,V=U*cell/sqrt(3),origin=85;
@@ -73,8 +74,10 @@ function geography(seed){
       if(u>0&&u<W&&v>0&&v<H+16)woods.push({x,z,base:h,h:rng(2,7)});
     }
   }
-  return {seed,type,shore,phase,land,heights,woods,features,refuges};
-
+  // Both phases read the same map. Plain records also survive the Worker handoff.
+  const west={id:WEST_COTTAGE,type:'cottage',x:-8.2,z:.3,baseY:2.45};
+  const buildings={[west.id]:west};
+  return {seed,type,shore,phase,land,heights,woods,features,refuges,buildings};
 }
 function ground(map,x,z){
   x=round(x);z=round(z);
@@ -294,7 +297,11 @@ function world(map,dark){
     for(let j=0;j<12;j++)block(s*14,3-j*2.15,5.25,1.3,1,.75,'rampart');
     tower(s*13.4,4,2.45,4.2,r(5.2,7.3),4.6,true);
     tower(s*13,-20,2.45,4.5,6.8,5.2);
-    cottage(s*8.2,.3,2.45);
+    // Keep this draw between the towers and rear houses to preserve the RNG stream.
+    if(s<0){
+      const {x,z,baseY}=map.buildings[WEST_COTTAGE];
+      cottage(x,z,baseY);
+    }else cottage(8.2,.3,2.45);
     if(type!==1)cottage(s*9,-13,2.45);
   }
   if(!dark){
